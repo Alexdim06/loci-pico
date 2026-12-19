@@ -1,0 +1,135 @@
+{
+  "id": "how_vaccines_work",
+  "title": "How Vaccines Work",
+  "topic": "vaccines immunology immune system health medicine",
+  "concepts": [
+    {
+      "id": "pathogen",
+      "title": "Pathogen",
+      "summary": "A germ such as a virus or bacterium that can cause disease.",
+      "mnemonic": "A spiky green villain sneaking through the front door.",
+      "marker": "star",
+      "group": 0,
+      "question": "What do we call a germ that causes disease?",
+      "answer": "Pathogen"
+    },
+    {
+      "id": "antigen",
+      "title": "Antigen",
+      "summary": "A molecule, often a surface protein of a germ, that the immune system recognises as foreign.",
+      "mnemonic": "The villain's wanted-poster face printed on a badge.",
+      "marker": "key",
+      "group": 0,
+      "question": "What is the molecule the immune system recognises as foreign?",
+      "answer": "Antigen"
+    },
+    {
+      "id": "vaccine",
+      "title": "Vaccine",
+      "summary": "Shows the immune system a harmless version or piece of a germ - weakened, inactivated, a protein, or mRNA instructions.",
+      "mnemonic": "A training dummy wearing the villain's mask.",
+      "marker": "cylinder",
+      "group": 0,
+      "question": "A vaccine trains immunity with a harmless piece of what?",
+      "answer": "A germ"
+    },
+    {
+      "id": "innate",
+      "title": "Innate Immunity",
+      "summary": "The fast, non-specific first line of defence; cells like macrophages engulf invaders and raise the alarm.",
+      "mnemonic": "A burly bouncer swallowing intruders whole and ringing a bell.",
+      "marker": "sphere",
+      "group": 1,
+      "question": "What is the fast, non-specific first line of defence called?",
+      "answer": "Innate immunity"
+    },
+    {
+      "id": "b_cells",
+      "title": "B Cells & Antibodies",
+      "summary": "B cells produce antibodies, Y-shaped proteins that latch onto a specific antigen and neutralise it.",
+      "mnemonic": "A crowd of Y-shaped grappling hooks clamping onto the villain.",
+      "marker": "pyramid",
+      "group": 1,
+      "question": "What Y-shaped proteins do B cells produce?",
+      "answer": "Antibodies"
+    },
+    {
+      "id": "t_cells",
+      "title": "T Cells",
+      "summary": "Helper T cells coordinate the response; killer T cells destroy infected cells.",
+      "mnemonic": "A general with a megaphone and a ninja with a sword.",
+      "marker": "cube",
+      "group": 1,
+      "question": "Which cells destroy infected body cells?",
+      "answer": "Killer T cells"
+    },
+    {
+      "id": "memory",
+      "title": "Memory Cells",
+      "summary": "Long-lived memory B and T cells remember the antigen, enabling a faster, stronger response next time.",
+      "mnemonic": "A librarian filing the villain's photo in a glowing archive.",
+      "marker": "book",
+      "group": 2,
+      "question": "Which cells let the body respond faster on re-exposure?",
+      "answer": "Memory cells"
+    },
+    {
+      "id": "booster",
+      "title": "Booster Dose",
+      "summary": "A later dose that re-exposes the immune system, raising antibody levels and strengthening memory.",
+      "mnemonic": "A second rocket stage firing to push the shield higher.",
+      "marker": "torus",
+      "group": 2,
+      "question": "What is a later vaccine dose that strengthens immunity called?",
+      "answer": "Booster"
+    },
+    {
+      "id": "herd",
+      "title": "Herd Immunity",
+      "summary": "When enough people are immune, a germ cannot spread easily, protecting those who cannot be vaccinated.",
+      "mnemonic": "A ring of sheep holding hands around a newborn lamb.",
+      "marker": "sphere",
+      "group": 2,
+      "question": "What protects people who cannot be vaccinated when most others are immune?",
+      "answer": "Herd immunity"
+    }
+  ],
+  "links": [
+    {
+      "from": "pathogen",
+      "to": "antigen",
+      "label": "carries"
+    },
+    {
+      "from": "vaccine",
+      "to": "antigen",
+      "label": "presents"
+    },
+    {
+      "from": "innate",
+      "to": "t_cells",
+      "label": "alerts"
+    },
+    {
+      "from": "t_cells",
+      "to": "b_cells",
+      "label": "helps"
+    },
+    {
+      "from": "b_cells",
+      "to": "memory",
+      "label": "become"
+    },
+    {
+      "from": "booster",
+      "to": "memory",
+      "label": "strengthens"
+    },
+    {
+      "from": "memory",
+      "to": "herd",
+      "label": "enables"
+    }
+  ],
+  "source": "demo"
+}

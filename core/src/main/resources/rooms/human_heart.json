@@ -1,0 +1,140 @@
+{
+  "id": "human_heart",
+  "title": "The Human Heart",
+  "topic": "human heart anatomy circulation cardiology",
+  "concepts": [
+    {
+      "id": "right_atrium",
+      "title": "Right Atrium",
+      "summary": "Receives oxygen-poor blood returning from the body through the superior and inferior venae cavae.",
+      "mnemonic": "A tired traveller in a dark-red coat collapsing into a hotel lobby.",
+      "marker": "cube",
+      "group": 0,
+      "question": "Which chamber receives oxygen-poor blood from the body?",
+      "answer": "Right atrium"
+    },
+    {
+      "id": "tricuspid",
+      "title": "Tricuspid Valve",
+      "summary": "Three-flap valve between the right atrium and right ventricle; stops blood flowing backwards.",
+      "mnemonic": "A tricycle parked in a doorway, its three wheels flapping open like doors.",
+      "marker": "torus",
+      "group": 0,
+      "question": "How many flaps (cusps) does the tricuspid valve have?",
+      "answer": "Three"
+    },
+    {
+      "id": "right_ventricle",
+      "title": "Right Ventricle",
+      "summary": "Pumps oxygen-poor blood through the pulmonary valve into the pulmonary artery towards the lungs.",
+      "mnemonic": "A dark-red water cannon firing straight up at two giant balloons (the lungs).",
+      "marker": "cylinder",
+      "group": 1,
+      "question": "Where does the right ventricle pump blood?",
+      "answer": "Lungs"
+    },
+    {
+      "id": "lungs",
+      "title": "Pulmonary Circuit",
+      "summary": "In the lungs, blood drops off carbon dioxide and picks up oxygen, turning from dark to bright red.",
+      "mnemonic": "Dark-red paint dipped into a bubbling fountain comes out bright red.",
+      "marker": "sphere",
+      "group": 2,
+      "question": "What gas does blood pick up in the lungs?",
+      "answer": "Oxygen"
+    },
+    {
+      "id": "left_atrium",
+      "title": "Left Atrium",
+      "summary": "Receives oxygen-rich blood returning from the lungs through the pulmonary veins.",
+      "mnemonic": "A bright red welcome mat with four pipes (pulmonary veins) pouring onto it.",
+      "marker": "cube",
+      "group": 0,
+      "question": "Which chamber receives oxygen-rich blood from the lungs?",
+      "answer": "Left atrium"
+    },
+    {
+      "id": "mitral",
+      "title": "Mitral Valve",
+      "summary": "Two-flap valve between the left atrium and left ventricle; also called the bicuspid valve.",
+      "mnemonic": "A bishop's two-pointed mitre hat acting as a swinging door.",
+      "marker": "pyramid",
+      "group": 1,
+      "question": "What is the other name of the mitral valve?",
+      "answer": "Bicuspid valve"
+    },
+    {
+      "id": "left_ventricle",
+      "title": "Left Ventricle",
+      "summary": "The strongest chamber: its thick muscular wall pumps oxygen-rich blood into the aorta for the whole body.",
+      "mnemonic": "A bodybuilder flexing huge red biceps, squeezing a fire hose.",
+      "marker": "star",
+      "group": 1,
+      "question": "Which chamber has the thickest muscular wall?",
+      "answer": "Left ventricle"
+    },
+    {
+      "id": "aorta",
+      "title": "Aorta",
+      "summary": "The largest artery in the body; it arches over the heart and carries oxygen-rich blood to every organ.",
+      "mnemonic": "A giant red candy cane arching over your head, branching into motorways.",
+      "marker": "key",
+      "group": 2,
+      "question": "What is the largest artery in the body?",
+      "answer": "Aorta"
+    },
+    {
+      "id": "sa_node",
+      "title": "Sinoatrial Node",
+      "summary": "The heart's natural pacemaker in the right atrium; its electrical pulses set a resting rate of about 60-100 beats per minute.",
+      "mnemonic": "A tiny conductor with a lightning-bolt baton on top of the right atrium.",
+      "marker": "book",
+      "group": 2,
+      "question": "What structure is the heart's natural pacemaker?",
+      "answer": "SA node"
+    }
+  ],
+  "links": [
+    {
+      "from": "right_atrium",
+      "to": "tricuspid",
+      "label": "flows through"
+    },
+    {
+      "from": "tricuspid",
+      "to": "right_ventricle",
+      "label": "opens into"
+    },
+    {
+      "from": "right_ventricle",
+      "to": "lungs",
+      "label": "pumps to"
+    },
+    {
+      "from": "lungs",
+      "to": "left_atrium",
+      "label": "returns to"
+    },
+    {
+      "from": "left_atrium",
+      "to": "mitral",
+      "label": "flows through"
+    },
+    {
+      "from": "mitral",
+      "to": "left_ventricle",
+      "label": "opens into"
+    },
+    {
+      "from": "left_ventricle",
+      "to": "aorta",
+      "label": "pumps into"
+    },
+    {
+      "from": "sa_node",
+      "to": "right_atrium",
+      "label": "sparks"
+    }
+  ],
+  "source": "demo"
+}

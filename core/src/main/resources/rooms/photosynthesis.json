@@ -1,0 +1,125 @@
+{
+  "id": "photosynthesis",
+  "title": "Photosynthesis",
+  "topic": "photosynthesis plants biology chlorophyll light",
+  "concepts": [
+    {
+      "id": "equation",
+      "title": "The Overall Equation",
+      "summary": "6 CO2 + 6 H2O + light energy -> C6H12O6 (glucose) + 6 O2. Plants build sugar from air and water.",
+      "mnemonic": "A chef baking a sugar cake from just air, water and a sunbeam.",
+      "marker": "book",
+      "group": 0,
+      "question": "What sugar does photosynthesis produce?",
+      "answer": "Glucose"
+    },
+    {
+      "id": "chloroplast",
+      "title": "Chloroplast",
+      "summary": "The organelle where photosynthesis happens; stacked thylakoid membranes float in a fluid called the stroma.",
+      "mnemonic": "A green solar-powered factory with stacks of pancakes inside.",
+      "marker": "cube",
+      "group": 0,
+      "question": "In which organelle does photosynthesis take place?",
+      "answer": "Chloroplast"
+    },
+    {
+      "id": "chlorophyll",
+      "title": "Chlorophyll",
+      "summary": "Green pigment that absorbs mostly red and blue light and reflects green - which is why leaves look green.",
+      "mnemonic": "A green mirror bouncing green light while gobbling red and blue candies.",
+      "marker": "sphere",
+      "group": 0,
+      "question": "Which colour of light does chlorophyll mostly reflect?",
+      "answer": "Green"
+    },
+    {
+      "id": "light_reactions",
+      "title": "Light-Dependent Reactions",
+      "summary": "In the thylakoid membranes light energy splits water and makes ATP and NADPH, the cell's charged batteries.",
+      "mnemonic": "Sunbeams charging a row of glowing batteries on the pancake stack.",
+      "marker": "star",
+      "group": 1,
+      "question": "Where do the light-dependent reactions occur?",
+      "answer": "Thylakoid membranes"
+    },
+    {
+      "id": "photolysis",
+      "title": "Splitting Water",
+      "summary": "Water molecules are split during the light reactions; the oxygen we breathe is released as a by-product.",
+      "mnemonic": "A karate chop splitting a water droplet, releasing a balloon labelled O2.",
+      "marker": "pyramid",
+      "group": 1,
+      "question": "Where does the oxygen released in photosynthesis come from?",
+      "answer": "Water"
+    },
+    {
+      "id": "calvin",
+      "title": "Calvin Cycle",
+      "summary": "In the stroma, ATP and NADPH power the fixing of CO2 into sugar. It does not need light directly.",
+      "mnemonic": "A merry-go-round in the factory yard turning CO2 bubbles into sugar cubes.",
+      "marker": "torus",
+      "group": 2,
+      "question": "Which stage of photosynthesis fixes CO2 into sugar?",
+      "answer": "Calvin cycle"
+    },
+    {
+      "id": "rubisco",
+      "title": "RuBisCO",
+      "summary": "The enzyme that grabs CO2 in the Calvin cycle; likely the most abundant protein on Earth.",
+      "mnemonic": "A giant claw machine snatching CO2 bubbles off the merry-go-round.",
+      "marker": "key",
+      "group": 2,
+      "question": "Which enzyme captures CO2 in the Calvin cycle?",
+      "answer": "RuBisCO"
+    },
+    {
+      "id": "stomata",
+      "title": "Stomata",
+      "summary": "Tiny pores on leaves that let CO2 in and oxygen and water vapour out; guard cells open and close them.",
+      "mnemonic": "Thousands of tiny mouths on a leaf, each guarded by two bouncers.",
+      "marker": "cylinder",
+      "group": 1,
+      "question": "What are the leaf pores that let CO2 in called?",
+      "answer": "Stomata"
+    }
+  ],
+  "links": [
+    {
+      "from": "stomata",
+      "to": "calvin",
+      "label": "supplies CO2"
+    },
+    {
+      "from": "chlorophyll",
+      "to": "light_reactions",
+      "label": "captures light for"
+    },
+    {
+      "from": "photolysis",
+      "to": "light_reactions",
+      "label": "part of"
+    },
+    {
+      "from": "light_reactions",
+      "to": "calvin",
+      "label": "ATP and NADPH power"
+    },
+    {
+      "from": "rubisco",
+      "to": "calvin",
+      "label": "drives"
+    },
+    {
+      "from": "chloroplast",
+      "to": "chlorophyll",
+      "label": "contains"
+    },
+    {
+      "from": "calvin",
+      "to": "equation",
+      "label": "makes glucose of"
+    }
+  ],
+  "source": "demo"
+}

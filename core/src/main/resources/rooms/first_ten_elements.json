@@ -1,0 +1,140 @@
+{
+  "id": "first_ten_elements",
+  "title": "The First 10 Elements",
+  "topic": "periodic table chemistry elements atoms",
+  "concepts": [
+    {
+      "id": "hydrogen",
+      "title": "Hydrogen (H, 1)",
+      "summary": "The lightest and most abundant element in the universe; it fuels stars through nuclear fusion.",
+      "mnemonic": "A tiny glowing sun floating right in front of your nose.",
+      "marker": "sphere",
+      "group": 0,
+      "question": "What is the most abundant element in the universe?",
+      "answer": "Hydrogen"
+    },
+    {
+      "id": "helium",
+      "title": "Helium (He, 2)",
+      "summary": "A noble gas lighter than air; it makes party balloons float and voices sound squeaky.",
+      "mnemonic": "A bunch of balloons squeaking 'hello' in a chipmunk voice.",
+      "marker": "sphere",
+      "group": 0,
+      "question": "Which noble gas makes party balloons float?",
+      "answer": "Helium"
+    },
+    {
+      "id": "lithium",
+      "title": "Lithium (Li, 3)",
+      "summary": "The lightest metal; soft enough to cut with a knife and the key ingredient in rechargeable batteries.",
+      "mnemonic": "A phone battery so light it floats away like a feather.",
+      "marker": "cylinder",
+      "group": 0,
+      "question": "Which element is key to rechargeable phone batteries?",
+      "answer": "Lithium"
+    },
+    {
+      "id": "beryllium",
+      "title": "Beryllium (Be, 4)",
+      "summary": "A light, stiff metal transparent to X-rays; used in the mirrors of the James Webb Space Telescope.",
+      "mnemonic": "A space telescope's golden honeycomb mirror hovering above you.",
+      "marker": "star",
+      "group": 1,
+      "question": "Which element is used in the James Webb telescope's mirrors?",
+      "answer": "Beryllium"
+    },
+    {
+      "id": "boron",
+      "title": "Boron (B, 5)",
+      "summary": "A metalloid used in borosilicate glass (heat-resistant ovenware) and in boric acid.",
+      "mnemonic": "A glass casserole dish pulled from a blazing oven without cracking.",
+      "marker": "cube",
+      "group": 1,
+      "question": "Which element makes heat-resistant borosilicate glass?",
+      "answer": "Boron"
+    },
+    {
+      "id": "carbon",
+      "title": "Carbon (C, 6)",
+      "summary": "The backbone of all known life; it forms diamond, graphite and countless organic molecules.",
+      "mnemonic": "A pencil whose tip turns into a sparkling diamond.",
+      "marker": "pyramid",
+      "group": 1,
+      "question": "Diamond and graphite are both forms of which element?",
+      "answer": "Carbon"
+    },
+    {
+      "id": "nitrogen",
+      "title": "Nitrogen (N, 7)",
+      "summary": "Makes up about 78% of Earth's air; liquid nitrogen boils at -196 C.",
+      "mnemonic": "A cloud of icy fog pouring from a smoking cauldron.",
+      "marker": "torus",
+      "group": 1,
+      "question": "What percentage of Earth's air is nitrogen?",
+      "answer": "78%"
+    },
+    {
+      "id": "oxygen",
+      "title": "Oxygen (O, 8)",
+      "summary": "Makes up about 21% of air; we need it for respiration and fire needs it to burn.",
+      "mnemonic": "A candle flame breathing in and out like lungs.",
+      "marker": "key",
+      "group": 2,
+      "question": "Which element do fires need to burn?",
+      "answer": "Oxygen"
+    },
+    {
+      "id": "fluorine",
+      "title": "Fluorine (F, 9)",
+      "summary": "The most reactive and most electronegative element; fluoride compounds in toothpaste protect teeth.",
+      "mnemonic": "A toothpaste tube spitting tiny fireworks.",
+      "marker": "star",
+      "group": 2,
+      "question": "Which element is the most electronegative?",
+      "answer": "Fluorine"
+    },
+    {
+      "id": "neon",
+      "title": "Neon (Ne, 10)",
+      "summary": "A noble gas that glows reddish-orange in electric signs, giving 'neon lights' their name.",
+      "mnemonic": "A buzzing reddish-orange 'OPEN' sign floating at the end of the row.",
+      "marker": "book",
+      "group": 2,
+      "question": "What colour does neon glow in a sign?",
+      "answer": "Reddish-orange"
+    }
+  ],
+  "links": [
+    {
+      "from": "hydrogen",
+      "to": "helium",
+      "label": "fuses into"
+    },
+    {
+      "from": "helium",
+      "to": "neon",
+      "label": "noble gas like"
+    },
+    {
+      "from": "carbon",
+      "to": "oxygen",
+      "label": "burns with"
+    },
+    {
+      "from": "nitrogen",
+      "to": "oxygen",
+      "label": "shares the air with"
+    },
+    {
+      "from": "lithium",
+      "to": "beryllium",
+      "label": "next light metal"
+    },
+    {
+      "from": "fluorine",
+      "to": "neon",
+      "label": "next door to"
+    }
+  ],
+  "source": "demo"
+}

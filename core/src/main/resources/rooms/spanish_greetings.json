@@ -1,0 +1,130 @@
+{
+  "id": "spanish_greetings",
+  "title": "Basic Spanish Greetings",
+  "topic": "spanish language greetings phrases travel learn",
+  "concepts": [
+    {
+      "id": "hola",
+      "title": "Hola",
+      "summary": "'Hello' - the universal Spanish greeting, any time of day. The 'h' is silent: OH-lah.",
+      "mnemonic": "A giant waving hand saying 'OH-lah' with the H crossed out.",
+      "marker": "star",
+      "group": 0,
+      "question": "How do you say 'hello' in Spanish?",
+      "answer": "Hola"
+    },
+    {
+      "id": "buenos_dias",
+      "title": "Buenos días",
+      "summary": "'Good morning' - used until about midday.",
+      "mnemonic": "A rooster crowing on top of a sunrise.",
+      "marker": "sphere",
+      "group": 0,
+      "question": "How do you say 'good morning' in Spanish?",
+      "answer": "Buenos días"
+    },
+    {
+      "id": "buenas_tardes",
+      "title": "Buenas tardes",
+      "summary": "'Good afternoon' - used from midday until evening.",
+      "mnemonic": "A sun lazily wearing sunglasses at siesta time.",
+      "marker": "sphere",
+      "group": 0,
+      "question": "How do you say 'good afternoon' in Spanish?",
+      "answer": "Buenas tardes"
+    },
+    {
+      "id": "buenas_noches",
+      "title": "Buenas noches",
+      "summary": "'Good evening' or 'good night' - used after dark, both to greet and to say goodbye.",
+      "mnemonic": "A moon in pyjamas tipping a nightcap to you.",
+      "marker": "torus",
+      "group": 1,
+      "question": "What does 'buenas noches' mean?",
+      "answer": "Good night"
+    },
+    {
+      "id": "como_estas",
+      "title": "¿Cómo estás?",
+      "summary": "'How are you?' (informal). Use '¿Cómo está usted?' with strangers or elders.",
+      "mnemonic": "A comedian holding a giant question mark asking how you are.",
+      "marker": "key",
+      "group": 1,
+      "question": "How do you ask 'how are you?' informally in Spanish?",
+      "answer": "¿Cómo estás?"
+    },
+    {
+      "id": "muy_bien",
+      "title": "Muy bien, gracias",
+      "summary": "'Very well, thank you' - the classic reply to '¿Cómo estás?'.",
+      "mnemonic": "A thumbs-up statue wearing a 'gracias' sash.",
+      "marker": "cube",
+      "group": 1,
+      "question": "How do you say 'very well, thank you' in Spanish?",
+      "answer": "Muy bien, gracias"
+    },
+    {
+      "id": "me_llamo",
+      "title": "Me llamo...",
+      "summary": "'My name is...' - literally 'I call myself'. Ask '¿Cómo te llamas?' to learn someone's name.",
+      "mnemonic": "A llama wearing a name tag that says 'ME'.",
+      "marker": "book",
+      "group": 2,
+      "question": "How do you say 'my name is' in Spanish?",
+      "answer": "Me llamo"
+    },
+    {
+      "id": "mucho_gusto",
+      "title": "Mucho gusto",
+      "summary": "'Nice to meet you' - literally 'much pleasure'. Said when meeting someone new.",
+      "mnemonic": "A huge goose (gusto) giving you a warm handshake.",
+      "marker": "pyramid",
+      "group": 2,
+      "question": "What do you say in Spanish for 'nice to meet you'?",
+      "answer": "Mucho gusto"
+    },
+    {
+      "id": "adios",
+      "title": "Hasta luego",
+      "summary": "'See you later' - the casual everyday farewell. 'Adiós' is a plain 'goodbye'.",
+      "mnemonic": "A door closing with a waving hand and a calendar saying 'luego'.",
+      "marker": "cylinder",
+      "group": 2,
+      "question": "How do you say 'see you later' in Spanish?",
+      "answer": "Hasta luego"
+    }
+  ],
+  "links": [
+    {
+      "from": "hola",
+      "to": "como_estas",
+      "label": "then ask"
+    },
+    {
+      "from": "como_estas",
+      "to": "muy_bien",
+      "label": "answered by"
+    },
+    {
+      "from": "buenos_dias",
+      "to": "buenas_tardes",
+      "label": "then"
+    },
+    {
+      "from": "buenas_tardes",
+      "to": "buenas_noches",
+      "label": "then"
+    },
+    {
+      "from": "me_llamo",
+      "to": "mucho_gusto",
+      "label": "followed by"
+    },
+    {
+      "from": "mucho_gusto",
+      "to": "adios",
+      "label": "later"
+    }
+  ],
+  "source": "demo"
+}

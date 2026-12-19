@@ -1,0 +1,135 @@
+{
+  "id": "history_of_computing",
+  "title": "History of Computing",
+  "topic": "history of computing computers technology programming",
+  "concepts": [
+    {
+      "id": "abacus",
+      "title": "Abacus",
+      "summary": "One of the earliest calculating tools, used in ancient Mesopotamia, Greece, Rome and China; beads on rods represent numbers.",
+      "mnemonic": "A giant abacus with beads as big as bowling balls clacking by the door.",
+      "marker": "cube",
+      "group": 0,
+      "question": "What ancient tool used beads on rods to calculate?",
+      "answer": "Abacus"
+    },
+    {
+      "id": "analytical_engine",
+      "title": "Analytical Engine",
+      "summary": "Charles Babbage's 1837 design for a general-purpose mechanical computer, programmed with punched cards. It was never completed.",
+      "mnemonic": "A steam-puffing brass machine eating punched cards like crackers.",
+      "marker": "cylinder",
+      "group": 0,
+      "question": "Who designed the Analytical Engine?",
+      "answer": "Charles Babbage"
+    },
+    {
+      "id": "ada",
+      "title": "Ada Lovelace",
+      "summary": "In 1843 she published an algorithm for the Analytical Engine to compute Bernoulli numbers - often called the first computer program.",
+      "mnemonic": "A Victorian lady writing glowing code on the side of the brass machine.",
+      "marker": "book",
+      "group": 0,
+      "question": "Who is often called the first computer programmer?",
+      "answer": "Ada Lovelace"
+    },
+    {
+      "id": "turing",
+      "title": "Alan Turing",
+      "summary": "In 1936 he described the Turing machine, a theoretical model of computation, and later helped break Enigma at Bletchley Park.",
+      "mnemonic": "An infinite paper tape unrolling from the ceiling, read by a tiny head.",
+      "marker": "key",
+      "group": 1,
+      "question": "What theoretical model of computation did Turing describe in 1936?",
+      "answer": "Turing machine"
+    },
+    {
+      "id": "eniac",
+      "title": "ENIAC",
+      "summary": "Completed in 1945, one of the first programmable electronic general-purpose computers; it used about 18,000 vacuum tubes.",
+      "mnemonic": "A room-sized wall of 18,000 glowing light bulbs humming loudly.",
+      "marker": "pyramid",
+      "group": 1,
+      "question": "How many vacuum tubes did ENIAC use?",
+      "answer": "18,000"
+    },
+    {
+      "id": "transistor",
+      "title": "Transistor",
+      "summary": "Invented at Bell Labs in 1947; this tiny switch replaced bulky vacuum tubes and made modern electronics possible.",
+      "mnemonic": "A grain of rice flipping a light switch and knocking over a vacuum tube.",
+      "marker": "star",
+      "group": 1,
+      "question": "In what year was the transistor invented?",
+      "answer": "1947"
+    },
+    {
+      "id": "microprocessor",
+      "title": "Microprocessor",
+      "summary": "The first single-chip microprocessor (1971) put a whole CPU on one chip, paving the way for personal computers.",
+      "mnemonic": "A whole city's brain squeezed onto a postage stamp dated 1971.",
+      "marker": "torus",
+      "group": 2,
+      "question": "What 1971 invention put a whole CPU on a single chip?",
+      "answer": "Microprocessor"
+    },
+    {
+      "id": "www",
+      "title": "World Wide Web",
+      "summary": "Tim Berners-Lee proposed the Web at CERN in 1989, linking documents with hyperlinks over the Internet.",
+      "mnemonic": "Glowing spider-web threads linking floating pages across the room.",
+      "marker": "sphere",
+      "group": 2,
+      "question": "Who invented the World Wide Web?",
+      "answer": "Tim Berners-Lee"
+    },
+    {
+      "id": "smartphone",
+      "title": "Smartphone Era",
+      "summary": "The first mass-market multi-touch phone (2007) launched the smartphone era, putting a networked computer in billions of pockets.",
+      "mnemonic": "A phone rising from your pocket and swallowing all the machines before it.",
+      "marker": "cube",
+      "group": 2,
+      "question": "In what year did the first mass-market multi-touch phone arrive?",
+      "answer": "2007"
+    }
+  ],
+  "links": [
+    {
+      "from": "abacus",
+      "to": "analytical_engine",
+      "label": "came before"
+    },
+    {
+      "from": "analytical_engine",
+      "to": "ada",
+      "label": "programmed by"
+    },
+    {
+      "from": "turing",
+      "to": "eniac",
+      "label": "theory before"
+    },
+    {
+      "from": "eniac",
+      "to": "transistor",
+      "label": "tubes replaced by"
+    },
+    {
+      "from": "transistor",
+      "to": "microprocessor",
+      "label": "packed into"
+    },
+    {
+      "from": "microprocessor",
+      "to": "www",
+      "label": "powers"
+    },
+    {
+      "from": "www",
+      "to": "smartphone",
+      "label": "carried by"
+    }
+  ],
+  "source": "demo"
+}
