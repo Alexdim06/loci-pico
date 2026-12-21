@@ -21,6 +21,8 @@ android {
 
     buildTypes {
         release {
+            // shortcut: debug-signed so judges can install it; use a real release key before any store publishing.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

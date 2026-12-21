@@ -32,17 +32,17 @@ object Strings {
     const val DEMO_SECTION = "Ready-made rooms (work offline)"
     const val LIVE_SECTION = "Build a room from any topic"
     const val TOPIC_HINT = "e.g. The French Revolution"
-    const val LIVE_DISABLED = "Add your own free Groq or Gemini key in Settings to build rooms from any topic. Ready-made rooms always work."
+    const val LIVE_DISABLED = "Add your own free Groq or Gemini key under “Use my own free key” to build rooms from any topic. Ready-made rooms always work."
     const val USE_OWN_KEY = "Use my own free key"
     const val GENERATING = "Building your room…"
 
     // Fallback notices, chosen by kind; technical reasons stay in logs.
-    const val FALLBACK_NO_KEY = "Here's a ready-made room. Add your own free key in Settings to build any topic."
+    const val FALLBACK_NO_KEY = "Here's a ready-made room. Add your own free key under “Use my own free key” to build any topic."
     const val FALLBACK_NO_MATCH = "No ready-made room matches that topic yet. Try one of these."
     const val FALLBACK_OFFLINE = "We couldn't reach the AI right now, so here's a ready-made room."
     const val FALLBACK_BUSY = "The AI is busy at the moment, so here's a ready-made room."
     const val FALLBACK_UNREADABLE = "That topic came back a little scrambled, so here's a ready-made room."
-    const val FALLBACK_KEY = "Your key didn't connect this time. Here's a ready-made room; you can check the key in Settings later."
+    const val FALLBACK_KEY = "Your key didn't connect this time. Here's a ready-made room; you can check the key under “Use my own free key”."
 
     fun fallbackNotice(kind: FallbackKind): String = when (kind) {
         FallbackKind.NO_KEY -> FALLBACK_NO_KEY

@@ -15,8 +15,8 @@ Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emula
 
 Six ready-made rooms ship inside the APK: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work.
 
-1. Download `app-debug.apk` from the latest GitHub release (link added at release time).
-2. Install it in the PICO emulator, or on a device: `pico-cli app install app-debug.apk`.
+1. Download `app-release.apk` (debug-signed, for testing) from the latest GitHub release (link added at release time).
+2. Install it in the PICO emulator, or on a device: `pico-cli app install app-release.apk`.
 3. Launch **Loci**, step through the three onboarding cards, choose a room.
 
 **Optional live mode:** paste your own free Groq or Gemini key under "Use my own free key", type any topic and Loci builds a room. No key is bundled in the app; the key stays on the device. If the request fails, Loci falls back to a ready-made room with a friendly note.
