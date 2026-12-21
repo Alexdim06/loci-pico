@@ -107,12 +107,12 @@ fun ConceptPanel(c: Concept, hideDetail: Boolean, current: Boolean) {
             .padding(mm * 24),
         verticalArrangement = Arrangement.spacedBy(mm * 8),
     ) {
-        Label(c.title, 42, Pal.Text, FontWeight.SemiBold, maxLines = 2)
+        Label(c.title, 46, Pal.Text, FontWeight.SemiBold, maxLines = 2)
         if (hideDetail) {
             Label(if (current) "?" else "…", 34, Pal.Dim)
         } else {
-            Label(c.summary, 27, Pal.Text, maxLines = 4)
-            Label(c.mnemonic, 24, Pal.Amber, italic = true, maxLines = 2)
+            Label(c.summary, 31, Pal.Text, maxLines = 4)
+            Label(c.mnemonic, 27, Pal.Amber, italic = true, maxLines = 2)
         }
     }
 }
@@ -136,11 +136,12 @@ fun MainPanel(ui: LociUi) {
         is Screen.Generating -> Glass(900) {
             Label(Strings.GENERATING, 54, Pal.Amber, FontWeight.SemiBold)
             Label(s.topic, 36, Pal.Text)
+            Btn("Cancel", filled = false) { ui.cancelGeneration() }
         }
         is Screen.Exploring -> Glass(1000) {
             st.notice?.let { Label(it, 28, Pal.Amber) }
             Label(s.room.title, 40, Pal.Amber, FontWeight.SemiBold)
-            Label(if (s.movedCount == 0) Strings.EXPLORE_HINT else Strings.MOVED_HINT, 30, Pal.Text)
+            Label(if (s.movedCount == 0) "Look around. Drag the glowing shape on a panel to move it." else Strings.MOVED_HINT, 38, Pal.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(Strings.START_TEST) { ui.startTest() }
                 Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
@@ -149,7 +150,7 @@ fun MainPanel(ui: LociUi) {
         is Screen.WalkTest -> Glass(1000, rim = Pal.group(s.current.group)) {
             Label(Strings.questionProgress(s.index, s.questions.size), 28, Pal.Dim)
             Label(Strings.TURN_TO_SPOT, 28, Pal.Dim)
-            Label(s.current.question, 46, Pal.Text, FontWeight.SemiBold)
+            Label(s.current.question, 54, Pal.Text, FontWeight.SemiBold)
             if (!ui.revealed) {
                 Btn(Strings.SHOW_ANSWER) { ui.revealed = true }
             } else {
@@ -176,7 +177,11 @@ fun MainPanel(ui: LociUi) {
 private fun PickPanel(ui: LociUi) {
     val mm = rememberMm()
     Glass(1200) {
-        ui.app.notice?.let { Label(it, 28, Pal.Amber) }
+        (ui.app.notice ?: ui.localNotice)?.let { Label(it, 28, Pal.Amber) }
+        if (ui.settingsOpen) {
+            SettingsBlock(ui)
+            return@Glass
+        }
         Label(Strings.PICK_TITLE, 60, Pal.Amber, FontWeight.SemiBold)
         Label(Strings.DEMO_SECTION, 28, Pal.Dim)
         ui.demos.chunked(2).forEach { pair ->
@@ -185,11 +190,7 @@ private fun PickPanel(ui: LociUi) {
             }
         }
         Spacer(Modifier.height(mm * 6))
-        if (!ui.settingsOpen) {
-            Btn(Strings.USE_OWN_KEY, filled = false) { ui.settingsOpen = true }
-        } else {
-            SettingsBlock(ui)
-        }
+        Btn(Strings.USE_OWN_KEY, filled = false) { ui.settingsOpen = true }
     }
 }
 
@@ -198,29 +199,31 @@ private fun SettingsBlock(ui: LociUi) {
     val mm = rememberMm()
     var key by remember { mutableStateOf(ui.savedKey) }
     var topic by remember { mutableStateOf("") }
-    Label(if (ui.app.hasKey) Strings.LIVE_SECTION else Strings.LIVE_DISABLED, 26, Pal.Dim, maxLines = 3)
+    if (!ui.app.hasKey) Label(Strings.LIVE_DISABLED, 26, Pal.Dim, maxLines = 3)
     Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
         Providers.ALL.forEach { p ->
             Btn(p.name, filled = ui.provider == p) { ui.provider = p; ui.saveKey(ui.savedKey) }
         }
+        Btn("Close", filled = false) { ui.settingsOpen = false }
     }
     Field(key, "Paste your own key (kept on this device only)", secret = true) { key = it }
     Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
         Btn("Save key") { ui.saveKey(key) }
         Btn("Clear key", filled = false) { key = ""; ui.saveKey("") }
-        Btn("Close", filled = false) { ui.settingsOpen = false }
     }
     if (ui.app.hasKey) {
-        Field(topic, Strings.TOPIC_HINT) { topic = it }
-        Btn("Build room") { ui.generate(topic) }
+        Row(horizontalArrangement = Arrangement.spacedBy(mm * 12), verticalAlignment = Alignment.CenterVertically) {
+            Field(topic, Strings.TOPIC_HINT, modifier = Modifier.weight(1f)) { topic = it }
+            Btn("Build room") { ui.generate(topic) }
+        }
     }
 }
 
 @Composable
-private fun Field(value: String, hint: String, secret: Boolean = false, onChange: (String) -> Unit) {
+private fun Field(value: String, hint: String, secret: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
     val mm = rememberMm()
     val shape = RoundedCornerShape(mm * 20)
-    Box(Modifier.fillMaxWidth().background(Color(0x33_FFFFFF), shape).border(BorderStroke(mm * 2, Pal.Dim), shape).padding(mm * 16)) {
+    Box(modifier.background(Color(0x33_FFFFFF), shape).border(BorderStroke(mm * 2, Pal.Dim), shape).padding(mm * 16)) {
         if (value.isEmpty()) Label(hint, 28, Pal.Dim)
         BasicTextField(
             value = value,

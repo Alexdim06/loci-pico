@@ -70,6 +70,7 @@ class Scene(private val ui: LociUi) {
     private val dots = List(MAX_LINKS * DOTS) { ModelEntity(MeshResource.createSphere(0.008f), unlit(1f, 0.93f, 0.8f, 0.85f)) }
     private var builtRoom: Room? = null
     private var placements: List<Placement> = emptyList()
+    private var scales: List<Float> = emptyList()
 
     fun assemble() {
         root.addChild(main)
@@ -80,7 +81,9 @@ class Scene(private val ui: LociUi) {
     private fun rebuild(room: Room?) {
         markers.forEachIndexed { i, m -> m?.let { holders[i].removeChild(it); it.destroy(true) }; markers[i] = null }
         builtRoom = room
-        placements = room?.let { ui.placements(it) } ?: emptyList()
+        val fit = room?.let { fitToView(ui.placements(it)) }
+        placements = fit?.placements ?: emptyList()
+        scales = fit?.scales ?: emptyList()
         room?.concepts?.forEachIndexed { i, c ->
             if (i >= MAX_SLOTS) return@forEachIndexed
             markers[i] = buildMarker(c.marker, Pal.group(c.group), c.id).also {
@@ -101,23 +104,25 @@ class Scene(private val ui: LociUi) {
             val p = placements.firstOrNull { it.conceptId == c?.id }
             h.enabled = c != null && p != null
             if (c == null || p == null) return@forEachIndexed
+            val scale = scales.getOrElse(placements.indexOf(p)) { 1f }
             val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
             val pos = Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
-            h.tf().set(pos, p.yawDeg)
+            h.tf().set(pos, p.yawDeg, scale)
             markers[i]?.tf()?.set(MARKER_OFF, 0f, if (c.id == currentId) 1.9f else 1f)
-            world[c.id] = localToRoom(pos, p.yawDeg, MARKER_OFF)
+            world[c.id] = localToRoom(pos, p.yawDeg, Vec3(MARKER_OFF.x * scale, MARKER_OFF.y * scale, MARKER_OFF.z * scale))
         }
         var d = 0
         if (room != null && s is Screen.Exploring) {
             for (l in room.links) {
                 val a = world[l.from]; val b = world[l.to]
                 if (a == null || b == null || d + DOTS > dots.size) continue
-                linkDots(a, b, DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z + 0.02f)); d++ }
+                linkDots(a, b, DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z - 0.03f)); d++ }
             }
         }
         for (i in d until dots.size) dots[i].enabled = false
-        // Big screens sit straight ahead; during exploring/test a small control panel floats close, below eye level (the emulator FOV is only about +-27 deg vertically, so it must stay in view).
+        // Big screens sit straight ahead. During exploring/test the control/question panel has a fixed spot above the
+        // fitted panel block (elevation ~+18 deg, 1.4 m away), so it never covers a concept panel.
         val hud = s is Screen.Exploring || s is Screen.WalkTest
-        main.tf().set(if (hud) Vec3(0f, 1.42f, -0.7f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) 0.5f else 1f)
+        main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.31f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) 0.5f else 1f)
     }
 }

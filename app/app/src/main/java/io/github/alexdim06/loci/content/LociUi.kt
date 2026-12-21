@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.alexdim06.loci.BuildConfig
 import loci.ai.DemoRooms
 import loci.ai.FallbackKind
 import loci.ai.GenResult
@@ -29,6 +30,7 @@ class LociUi(private val context: Context) {
 
     var app by mutableStateOf(AppState(hasKey = !prefs.getString(KEY, null).isNullOrBlank()))
         private set
+    var localNotice by mutableStateOf<String?>(null)
     var revealed by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
     var provider by mutableStateOf<ProviderConfig>(Providers.GROQ)
@@ -46,6 +48,7 @@ class LociUi(private val context: Context) {
         val before = app.screen
         app = loci.flow.reduce(app, e)
         val after = app.screen
+        if (after !is Screen.Pick) localNotice = null
         if (after::class != before::class || (after is Screen.WalkTest && before is Screen.WalkTest && after.index != before.index)) revealed = false
         when {
             after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); Sfx.play(Sfx.Kind.SPAWN) }
@@ -76,18 +79,43 @@ class LociUi(private val context: Context) {
         dispatch(AppEvent.KeySet(key.isNotBlank()))
     }
 
+    private var timeout: Runnable? = null
+
+    fun cancelGeneration() {
+        timeout?.let(main::removeCallbacks); timeout = null
+        if (app.screen is Screen.Generating) dispatch(AppEvent.Home) // late results are dropped by the reducer
+    }
+
     fun generate(topic: String) {
         dispatch(AppEvent.EnterTopic(topic))
         if (app.screen !is Screen.Generating) return
-        val gen = generator ?: RoomGenerator(provider, savedKey).also { generator = it }
+        val gen = generator ?: RoomGenerator(effectiveProvider(), savedKey).also { generator = it }
+        timeout = Runnable {
+            if (app.screen is Screen.Generating) {
+                dispatch(AppEvent.Home)
+                localNotice = "That took too long. Try again, or pick a ready-made room."
+            }
+        }.also { main.postDelayed(it, GENERATION_TIMEOUT_MS) }
         Thread {
             val r = runCatching { gen.generate(topic) }.getOrElse {
                 GenResult.Fallback(DemoRooms.closestDemo(topic), FallbackKind.OFFLINE, "unexpected error")
             }
             val kind = (r as? GenResult.Fallback)?.kind
-            main.post { dispatch(AppEvent.GenerationDone(topic.trim(), r.room, kind)) }
+            main.post { timeout?.let(main::removeCallbacks); timeout = null; dispatch(AppEvent.GenerationDone(topic.trim(), r.room, kind)) }
         }.start()
     }
 
-    private companion object { const val KEY = "user_api_key" }
+    /** Debug builds only: a local test server can replace the provider URL. Release builds never read it. */
+    private fun effectiveProvider(): ProviderConfig {
+        val url = if (BuildConfig.DEBUG) prefs.getString("debug_base_url", null) else null
+        return if (url.isNullOrBlank()) provider else provider.copy(baseUrl = url)
+    }
+
+    companion object {
+        private const val KEY = "user_api_key"
+        const val GENERATION_TIMEOUT_MS = 20_000L
+        private var instance: LociUi? = null
+        /** One UI state per process, so activity recreation (rotation, resume) keeps screen, room and moved panels. */
+        fun get(context: Context): LociUi = instance ?: LociUi(context.applicationContext).also { instance = it }
+    }
 }

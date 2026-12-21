@@ -25,7 +25,7 @@ fun HomeStage() {
     val context = LocalContext.current
     val density = LocalDensity.current
     val conv = LocalPhysicalLengthConverter.current
-    val ui = remember { LociUi(context.applicationContext) }
+    val ui = LociUi.get(context)
     val scene = remember { Scene(ui) }
     var lastDrag = 0L
 

@@ -19,4 +19,16 @@ class GeometryTest {
         val b = localToRoom(p, 90f, Vec3(0.5f, 0f, 0f))
         assertEquals(1f, b.x, 1e-5f); assertEquals(-3.5f, b.z, 1e-5f)
     }
+
+    @Test fun fitKeepsEveryDemoRoomInsideTheViewCone() {
+        for (room in loci.ai.DemoRooms.all) {
+            val fit = fitToView(loci.layout.layoutRoom(room))
+            assertEquals(room.concepts.size, fit.placements.size)
+            for (p in fit.placements) {
+                val el = Math.toDegrees(kotlin.math.atan2((p.position.y - 1.5f).toDouble(), kotlin.math.hypot(p.position.x.toDouble(), p.position.z.toDouble())))
+                assert(el < 12 && el > -25) { "${room.id} elevation $el" }
+                assert(kotlin.math.abs(Math.toDegrees(kotlin.math.atan2(p.position.x.toDouble(), -p.position.z.toDouble()))) <= 33) { room.id }
+            }
+        }
+    }
 }
