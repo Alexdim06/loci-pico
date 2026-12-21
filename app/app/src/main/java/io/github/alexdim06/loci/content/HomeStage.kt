@@ -1,0 +1,68 @@
+package io.github.alexdim06.loci.content
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
+import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import loci.flow.Screen
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.math.Vector3
+
+private const val MAIN_ID = "main"
+
+@Composable
+fun HomeStage() {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val conv = LocalPhysicalLengthConverter.current
+    val ui = remember { LociUi(context.applicationContext) }
+    val scene = remember { Scene(ui) }
+    var lastDrag = 0L
+
+    SpatialView(
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            detectSpatialDragGesture(
+                context = context,
+                targetedToEntity = TargetEntity.any { it.getName().startsWith(MARKER_ID) },
+            ) { v ->
+                val name = v.targetEntity?.getName() ?: return@detectSpatialDragGesture
+                if (ui.app.screen !is Screen.Exploring) return@detectSpatialDragGesture
+                fun m(px: Float) = with(density) { conv.dpToLength(px.toDp(), LengthUnit.Meters) }
+                val d = v.dragAmount
+                val now = System.currentTimeMillis()
+                if (now - lastDrag > 700) Sfx.play(Sfx.Kind.GRAB)
+                lastDrag = now
+                ui.move(name.removePrefix(MARKER_ID), m(d.x), -m(d.y), m(d.z))
+            }
+        },
+        attachments = {
+            AttachmentPanel(MAIN_ID) { MainPanel(ui) }
+            for (i in 0 until MAX_SLOTS) AttachmentPanel("c$i") { ConceptSlot(ui, i) }
+        },
+        update = { _, _ -> scene.sync() },
+    ) { content, attachments ->
+        scene.assemble()
+        attachments.entity(MAIN_ID)?.let { scene.main.addChild(it) }
+        for (i in 0 until MAX_SLOTS) attachments.entity("c$i")?.let { scene.holders[i].addChild(it) }
+        content.addEntity(scene.root)
+    }
+}
+
+@Composable
+private fun ConceptSlot(ui: LociUi, i: Int) {
+    val s = ui.app.screen
+    val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; else -> null }
+    val c = room?.concepts?.getOrNull(i)
+    if (c == null) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
+    ConceptPanel(c, hideDetail = s is Screen.WalkTest, current = (s as? Screen.WalkTest)?.current?.id == c.id)
+}

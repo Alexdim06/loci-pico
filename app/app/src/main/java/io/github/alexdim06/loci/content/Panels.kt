@@ -1,0 +1,235 @@
+package io.github.alexdim06.loci.content
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import loci.ai.Providers
+import loci.flow.AppEvent
+import loci.flow.Screen
+import loci.flow.Strings
+import loci.model.Concept
+
+/** Lantern Glass palette (docs/UX.md). */
+object Pal {
+    val Glass = Color(0xD9_14161C)
+    val Text = Color(0xFF_F2F0EA)
+    val Amber = Color(0xFF_FFB547)
+    val Ok = Color(0xFF_5BD68A)
+    val Bad = Color(0xFF_FF7A6B)
+    val Dim = Color(0xFF_B9B6AD)
+    val Groups = listOf(Color(0xFF_FFB547), Color(0xFF_4FD1C5), Color(0xFF_A78BFA), Color(0xFF_F472B6))
+    fun group(g: Int) = Groups[g.coerceIn(0, Groups.lastIndex)]
+}
+
+/** Design unit: 1 "mm" is one real millimetre in the room, so sizes below read in metres/1000. */
+@Composable
+fun rememberMm(): Dp {
+    val conv = LocalPhysicalLengthConverter.current
+    return remember(conv) { conv.lengthToDp(0.001f, LengthUnit.Meters) }
+}
+
+@Composable
+fun Label(text: String, mmSize: Int, color: Color = Pal.Text, weight: FontWeight = FontWeight.Normal, italic: Boolean = false,
+          align: TextAlign = TextAlign.Start, maxLines: Int = Int.MAX_VALUE, modifier: Modifier = Modifier) {
+    val mm = rememberMm()
+    // dp -> sp: 1 sp == 1 dp at the default font scale on the headset
+    Text(text, color = color, fontSize = (mm.value * mmSize).sp, fontWeight = weight,
+        fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal, textAlign = align,
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier, lineHeight = (mm.value * mmSize * 1.25f).sp)
+}
+
+@Composable
+fun Btn(text: String, accent: Color = Pal.Amber, filled: Boolean = true, onClick: () -> Unit) {
+    val mm = rememberMm()
+    val shape = RoundedCornerShape(mm * 36)
+    Box(
+        Modifier.clickable(onClick = onClick)
+            .background(if (filled) accent else Color(0x33_FFFFFF), shape)
+            .border(BorderStroke(mm * 3, accent), shape)
+            .padding(horizontal = mm * 34, vertical = mm * 16),
+        contentAlignment = Alignment.Center,
+    ) { Label(text, 34, if (filled) Color(0xFF_14161C) else Pal.Text, FontWeight.SemiBold, align = TextAlign.Center) }
+}
+
+@Composable
+fun Glass(widthMm: Int, rim: Color = Pal.Amber, content: @Composable () -> Unit) {
+    val mm = rememberMm()
+    val shape = RoundedCornerShape(mm * 36)
+    Column(
+        Modifier.width(mm * widthMm).background(Pal.Glass, shape).border(BorderStroke(mm * 3, rim.copy(alpha = 0.6f)), shape).padding(mm * 28),
+        verticalArrangement = Arrangement.spacedBy(mm * 14),
+    ) { content() }
+}
+
+/** Panel that floats at the concept's placement. During the walk test only the title shows. */
+@Composable
+fun ConceptPanel(c: Concept, hideDetail: Boolean, current: Boolean) {
+    val mm = rememberMm()
+    val rim = if (current) Color.White else Pal.group(c.group)
+    val shape = RoundedCornerShape(mm * 30)
+    Column(
+        Modifier.width(mm * 700).background(Pal.Glass, shape)
+            .border(BorderStroke(mm * if (current) 10 else 3, rim.copy(alpha = if (current) 1f else 0.6f)), shape)
+            .padding(mm * 24),
+        verticalArrangement = Arrangement.spacedBy(mm * 8),
+    ) {
+        Label(c.title, 42, Pal.Text, FontWeight.SemiBold, maxLines = 2)
+        if (hideDetail) {
+            Label(if (current) "?" else "…", 34, Pal.Dim)
+        } else {
+            Label(c.summary, 27, Pal.Text, maxLines = 4)
+            Label(c.mnemonic, 24, Pal.Amber, italic = true, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+fun MainPanel(ui: LociUi) {
+    val st = ui.app
+    when (val s = st.screen) {
+        is Screen.Welcome -> Glass(1000) {
+            val card = Strings.ONBOARDING[s.step.coerceIn(0, 2)]
+            Label(Strings.APP_NAME, 36, Pal.Amber, FontWeight.SemiBold)
+            Label(card.title, 64, Pal.Text, FontWeight.SemiBold)
+            Label(card.body, 38, Pal.Text)
+            Label("${s.step + 1} / 3", 28, Pal.Dim)
+            Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                Btn(if (s.step >= 2) Strings.START else Strings.NEXT) { ui.dispatch(AppEvent.Next) }
+                if (s.step < 2) Btn(Strings.SKIP, filled = false) { ui.dispatch(AppEvent.Skip) }
+            }
+        }
+        Screen.Pick -> PickPanel(ui)
+        is Screen.Generating -> Glass(900) {
+            Label(Strings.GENERATING, 54, Pal.Amber, FontWeight.SemiBold)
+            Label(s.topic, 36, Pal.Text)
+        }
+        is Screen.Exploring -> Glass(1000) {
+            st.notice?.let { Label(it, 28, Pal.Amber) }
+            Label(s.room.title, 40, Pal.Amber, FontWeight.SemiBold)
+            Label(if (s.movedCount == 0) Strings.EXPLORE_HINT else Strings.MOVED_HINT, 30, Pal.Text)
+            Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                Btn(Strings.START_TEST) { ui.startTest() }
+                Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
+            }
+        }
+        is Screen.WalkTest -> Glass(1000, rim = Pal.group(s.current.group)) {
+            Label(Strings.questionProgress(s.index, s.questions.size), 28, Pal.Dim)
+            Label(Strings.TURN_TO_SPOT, 28, Pal.Dim)
+            Label(s.current.question, 46, Pal.Text, FontWeight.SemiBold)
+            if (!ui.revealed) {
+                Btn(Strings.SHOW_ANSWER) { ui.revealed = true }
+            } else {
+                Label(s.current.answer, 46, Pal.Amber, FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                    Btn("\u2713 " + Strings.CORRECT, Pal.Ok) { ui.dispatch(AppEvent.Answer(true)) }
+                    Btn("\u2717 " + Strings.MISSED, Pal.Bad) { ui.dispatch(AppEvent.Answer(false)) }
+                }
+            }
+        }
+        is Screen.Result -> Glass(1000) {
+            Label(Strings.resultTitle(s.score, s.total), 70, Pal.Amber, FontWeight.SemiBold)
+            Label(Strings.resultMessage(s.score, s.total), 38, Pal.Text)
+            if (s.missed.isNotEmpty()) Label("Missed: " + s.missed.joinToString(", ") { it.title }, 28, Pal.Bad, maxLines = 3)
+            Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                if (s.missed.isNotEmpty()) Btn(Strings.RETRY_MISSED, Pal.Bad) { ui.dispatch(AppEvent.RetryMissed) }
+                Btn(Strings.HOME) { ui.dispatch(AppEvent.Home) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickPanel(ui: LociUi) {
+    val mm = rememberMm()
+    Glass(1200) {
+        ui.app.notice?.let { Label(it, 28, Pal.Amber) }
+        Label(Strings.PICK_TITLE, 60, Pal.Amber, FontWeight.SemiBold)
+        Label(Strings.DEMO_SECTION, 28, Pal.Dim)
+        ui.demos.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(mm * 20)) {
+                pair.forEach { r -> Btn(r.title) { ui.dispatch(AppEvent.PickDemo(r)) } }
+            }
+        }
+        Spacer(Modifier.height(mm * 6))
+        if (!ui.settingsOpen) {
+            Btn(Strings.USE_OWN_KEY, filled = false) { ui.settingsOpen = true }
+        } else {
+            SettingsBlock(ui)
+        }
+    }
+}
+
+@Composable
+private fun SettingsBlock(ui: LociUi) {
+    val mm = rememberMm()
+    var key by remember { mutableStateOf(ui.savedKey) }
+    var topic by remember { mutableStateOf("") }
+    Label(if (ui.app.hasKey) Strings.LIVE_SECTION else Strings.LIVE_DISABLED, 26, Pal.Dim, maxLines = 3)
+    Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
+        Providers.ALL.forEach { p ->
+            Btn(p.name, filled = ui.provider == p) { ui.provider = p; ui.saveKey(ui.savedKey) }
+        }
+    }
+    Field(key, "Paste your own key (kept on this device only)", secret = true) { key = it }
+    Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
+        Btn("Save key") { ui.saveKey(key) }
+        Btn("Clear key", filled = false) { key = ""; ui.saveKey("") }
+        Btn("Close", filled = false) { ui.settingsOpen = false }
+    }
+    if (ui.app.hasKey) {
+        Field(topic, Strings.TOPIC_HINT) { topic = it }
+        Btn("Build room") { ui.generate(topic) }
+    }
+}
+
+@Composable
+private fun Field(value: String, hint: String, secret: Boolean = false, onChange: (String) -> Unit) {
+    val mm = rememberMm()
+    val shape = RoundedCornerShape(mm * 20)
+    Box(Modifier.fillMaxWidth().background(Color(0x33_FFFFFF), shape).border(BorderStroke(mm * 2, Pal.Dim), shape).padding(mm * 16)) {
+        if (value.isEmpty()) Label(hint, 28, Pal.Dim)
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+            textStyle = TextStyle(color = Pal.Text, fontSize = (mm.value * 30).sp),
+            cursorBrush = SolidColor(Pal.Amber),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
