@@ -109,10 +109,10 @@ fun ConceptPanel(c: Concept, hideDetail: Boolean, current: Boolean) {
     ) {
         Label(c.title, 54, Pal.Text, FontWeight.SemiBold, maxLines = 2)
         if (hideDetail) {
-            Label(if (current) "?" else "…", 34, Pal.Dim)
+            Label(if (current) "?" else "…", 36, Pal.Dim)
         } else {
             Label(c.summary, 38, Pal.Text, maxLines = 3)
-            Label(c.mnemonic, 33, Pal.Amber, italic = true, maxLines = 1)
+            Label(c.mnemonic, 36, Pal.Amber, italic = true, maxLines = 1)
         }
     }
 }
@@ -126,7 +126,7 @@ fun MainPanel(ui: LociUi) {
             Label(Strings.APP_NAME, 36, Pal.Amber, FontWeight.SemiBold)
             Label(card.title, 64, Pal.Text, FontWeight.SemiBold)
             Label(card.body, 38, Pal.Text)
-            Label("${s.step + 1} / 3", 28, Pal.Dim)
+            Label("${s.step + 1} / 3", 34, Pal.Dim)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(if (s.step >= 2) Strings.START else Strings.NEXT) { ui.dispatch(AppEvent.Next) }
                 if (s.step < 2) Btn(Strings.SKIP, filled = false) { ui.dispatch(AppEvent.Skip) }
@@ -139,7 +139,7 @@ fun MainPanel(ui: LociUi) {
             Btn("Cancel", filled = false) { ui.cancelGeneration() }
         }
         is Screen.Exploring -> Glass(1000) {
-            st.notice?.let { Label(it, 28, Pal.Amber) }
+            st.notice?.let { Label(it, 34, Pal.Amber) }
             Label(s.room.title, 40, Pal.Amber, FontWeight.SemiBold)
             Label(if (s.movedCount == 0) "Look around. Drag the glowing shape on a panel to move it." else Strings.MOVED_HINT, 38, Pal.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
@@ -177,13 +177,13 @@ fun MainPanel(ui: LociUi) {
 private fun PickPanel(ui: LociUi) {
     val mm = rememberMm()
     Glass(1200) {
-        (ui.app.notice ?: ui.localNotice)?.let { Label(it, 28, Pal.Amber) }
+        (ui.app.notice ?: ui.localNotice)?.let { Label(it, 34, Pal.Amber) }
         if (ui.settingsOpen) {
             SettingsBlock(ui)
             return@Glass
         }
         Label(Strings.PICK_TITLE, 60, Pal.Amber, FontWeight.SemiBold)
-        Label(Strings.DEMO_SECTION, 28, Pal.Dim)
+        Label(Strings.DEMO_SECTION, 34, Pal.Dim)
         ui.demos.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(mm * 20)) {
                 pair.forEach { r -> Btn(r.title) { ui.dispatch(AppEvent.PickDemo(r)) } }
@@ -199,7 +199,7 @@ private fun SettingsBlock(ui: LociUi) {
     val mm = rememberMm()
     var key by remember { mutableStateOf(ui.savedKey) }
     var topic by remember { mutableStateOf("") }
-    if (!ui.app.hasKey) Label(Strings.LIVE_DISABLED, 26, Pal.Dim, maxLines = 3)
+    if (!ui.app.hasKey) Label(Strings.LIVE_DISABLED, 32, Pal.Dim, maxLines = 3)
     Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
         Providers.ALL.forEach { p ->
             Btn(p.name, filled = ui.provider == p) { ui.provider = p; ui.saveKey(ui.savedKey) }
@@ -224,12 +224,12 @@ private fun Field(value: String, hint: String, secret: Boolean = false, modifier
     val mm = rememberMm()
     val shape = RoundedCornerShape(mm * 20)
     Box(modifier.background(Color(0x33_FFFFFF), shape).border(BorderStroke(mm * 2, Pal.Dim), shape).padding(mm * 16)) {
-        if (value.isEmpty()) Label(hint, 28, Pal.Dim)
+        if (value.isEmpty()) Label(hint, 32, Pal.Dim)
         BasicTextField(
             value = value,
             onValueChange = onChange,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle = TextStyle(color = Pal.Text, fontSize = (mm.value * 30).sp),
+            textStyle = TextStyle(color = Pal.Text, fontSize = (mm.value * 32).sp),
             cursorBrush = SolidColor(Pal.Amber),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

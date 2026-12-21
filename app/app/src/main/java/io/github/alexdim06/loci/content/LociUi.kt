@@ -25,12 +25,17 @@ import loci.quiz.walkOrder
 /** Single source of truth for the UI: core's reducer state plus a few view-only fields. */
 class LociUi(private val context: Context) {
     private val prefs = context.getSharedPreferences("loci", Context.MODE_PRIVATE)
+    private val secure = SecureKey(context).also { s ->
+        // one-time move of a key saved by an older build in plain preferences
+        prefs.getString(KEY, null)?.takeIf { it.isNotBlank() }?.let { s.set(it) }
+        if (prefs.contains(KEY)) prefs.edit().remove(KEY).apply()
+    }
     private val main = Handler(Looper.getMainLooper())
     // K5: generator is only touched on this single thread, so calls are serialised and never race with saveKey.
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var generator: RoomGenerator? = null
 
-    var app by mutableStateOf(AppState(hasKey = !prefs.getString(KEY, null).isNullOrBlank()))
+    var app by mutableStateOf(AppState(hasKey = secure.get().isNotBlank()))
         private set
     var localNotice by mutableStateOf<String?>(null)
     var revealed by mutableStateOf(false)
@@ -41,8 +46,22 @@ class LociUi(private val context: Context) {
         private set
     private var movedIds = emptySet<String>()
 
+    // Resume after process death: restore the last saved snapshot (see Persist).
+    init {
+        prefs.getString("state", null)?.let { Persist.decode(it, app.hasKey) }?.let { (a, o) -> app = a; offsets = o; movedIds = o.keys }
+    }
+
+    private val saveRun = Runnable { prefs.edit().putString("state", Persist.encode(app, offsets)).apply() }
+    private fun persist() { main.removeCallbacks(saveRun); main.postDelayed(saveRun, 250) }
+
+    /** Set by Scene: after a drag settles, pushes the panel off any panel it covers. */
+    var settler: ((String) -> Unit)? = null
+    private var settleId = ""
+    private val settleRun = Runnable { settler?.invoke(settleId) }
+    fun setOffset(id: String, o: Vec3) { offsets = offsets + (id to o); persist() }
+
     val demos: List<Room> by lazy { DemoRooms.all }
-    val savedKey: String get() = prefs.getString(KEY, "") ?: ""
+    val savedKey: String get() = secure.get()
 
     fun placements(room: Room): List<Placement> = layoutRoom(room)
 
@@ -58,6 +77,7 @@ class LociUi(private val context: Context) {
         }
         if (e is AppEvent.Answer && before is Screen.WalkTest && after !is Screen.Result) Sfx.play(if (e.correct) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         if (e is AppEvent.Answer && after is Screen.Result) Sfx.play(if (e.correct) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
+        persist()
     }
 
     fun startTest() {
@@ -69,6 +89,7 @@ class LociUi(private val context: Context) {
         val o = offsets[conceptId] ?: Vec3(0f, 0f, 0f)
         val n = Vec3(o.x + dx, o.y + dy, o.z + dz)
         offsets = offsets + (conceptId to n)
+        settleId = conceptId; main.removeCallbacks(settleRun); main.postDelayed(settleRun, 450); persist()
         if (conceptId !in movedIds && (n.x * n.x + n.y * n.y + n.z * n.z) > 0.03f * 0.03f) {
             movedIds = movedIds + conceptId
             dispatch(AppEvent.PanelMoved)
@@ -76,7 +97,7 @@ class LociUi(private val context: Context) {
     }
 
     fun saveKey(key: String) {
-        prefs.edit().putString(KEY, key.trim()).apply()
+        secure.set(key.trim())
         worker.execute { generator = null }
         dispatch(AppEvent.KeySet(key.isNotBlank()))
     }

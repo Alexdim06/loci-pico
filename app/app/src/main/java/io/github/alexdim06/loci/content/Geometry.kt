@@ -62,19 +62,52 @@ fun fitToView(ps: List<loci.layout.Placement>, topDeg: Float = 16f, maxHeightDeg
 const val PANEL_W = 0.70f // physical size of a concept panel at scale 1
 const val PANEL_H = 0.46f
 
-/** True if any two panels overlap in the view from the eye (angular rectangles, small gap included). */
+private fun distOf(p: Vec3) = kotlin.math.sqrt((p.x * p.x + (p.y - EYE) * (p.y - EYE) + p.z * p.z).toDouble())
+private fun azOf(p: Vec3) = Math.toDegrees(kotlin.math.atan2(p.x.toDouble(), -p.z.toDouble()))
+private fun elOf(p: Vec3) = Math.toDegrees(kotlin.math.asin((p.y - EYE) / distOf(p)))
+private fun fromAngles(az: Double, el: Double, d: Double): Vec3 {
+    val e = Math.toRadians(el); val a = Math.toRadians(az)
+    return Vec3((d * cos(e) * sin(a)).toFloat(), (EYE + d * sin(e)).toFloat(), (-d * cos(e) * cos(a)).toFloat())
+}
+
+/** Do two panels (centres [a], [b], scales [sa], [sb]) overlap in the view from the eye (angular rectangles + gap)? */
+fun panelsOverlap(a: Vec3, sa: Float, b: Vec3, sb: Float, gapDeg: Double = 1.0): Boolean {
+    fun hw(p: Vec3, s: Float) = Math.toDegrees(kotlin.math.atan(PANEL_W / 2 * s / distOf(p)))
+    fun hh(p: Vec3, s: Float) = Math.toDegrees(kotlin.math.atan(PANEL_H / 2 * s / distOf(p)))
+    val dx = kotlin.math.abs(azOf(a) - azOf(b)) * cos(Math.toRadians(elOf(a)))
+    val dy = kotlin.math.abs(elOf(a) - elOf(b))
+    return dx < hw(a, sa) + hw(b, sb) + gapDeg && dy < hh(a, sa) + hh(b, sb) + gapDeg
+}
+
+/** True if any two panels overlap in the view from the eye. */
 fun overlaps(ps: List<loci.layout.Placement>, scales: List<Float>, gapDeg: Double = 1.0): Boolean {
-    fun d(p: loci.layout.Placement) = kotlin.math.sqrt((p.position.x * p.position.x + (p.position.y - EYE) * (p.position.y - EYE) + p.position.z * p.position.z).toDouble())
-    fun el(p: loci.layout.Placement) = Math.toDegrees(kotlin.math.asin((p.position.y - EYE) / d(p)))
-    fun az(p: loci.layout.Placement) = Math.toDegrees(kotlin.math.atan2(p.position.x.toDouble(), -p.position.z.toDouble()))
-    fun hw(i: Int) = Math.toDegrees(kotlin.math.atan(PANEL_W / 2 * scales[i] / d(ps[i])))
-    fun hh(i: Int) = Math.toDegrees(kotlin.math.atan(PANEL_H / 2 * scales[i] / d(ps[i])))
-    for (i in ps.indices) for (j in i + 1 until ps.size) {
-        val dx = kotlin.math.abs(az(ps[i]) - az(ps[j])) * kotlin.math.cos(Math.toRadians(el(ps[i])))
-        val dy = kotlin.math.abs(el(ps[i]) - el(ps[j]))
-        if (dx < hw(i) + hw(j) + gapDeg && dy < hh(i) + hh(j) + gapDeg) return true
-    }
+    for (i in ps.indices) for (j in i + 1 until ps.size)
+        if (panelsOverlap(ps[i].position, scales[i], ps[j].position, scales[j], gapDeg)) return true
     return false
+}
+
+/**
+ * After a drag: if panel [id] (placement + its offset) overlaps another panel, return the offset that moves it the
+ * smallest angular distance to a free spot inside the view cone; otherwise (or if no free spot exists) its offset unchanged.
+ */
+fun nudgeFree(ps: List<loci.layout.Placement>, scales: List<Float>, offsets: Map<String, Vec3>, id: String): Vec3 {
+    val zero = Vec3(0f, 0f, 0f)
+    fun pos(i: Int): Vec3 { val o = offsets[ps[i].conceptId] ?: zero; val p = ps[i].position; return Vec3(p.x + o.x, p.y + o.y, p.z + o.z) }
+    val k = ps.indexOfFirst { it.conceptId == id }
+    if (k < 0) return zero
+    val cur = offsets[id] ?: zero
+    fun free(c: Vec3) = ps.indices.none { it != k && panelsOverlap(c, scales[k], pos(it), scales[it]) }
+    val here = pos(k)
+    if (free(here)) return cur
+    val base = ps[k].position
+    val az = azOf(here); val el = elOf(here); val d = distOf(here)
+    for (r in 1..45) for (t in 0 until 16) {
+        val a = az + r * cos(Math.PI * t / 8); val e = el + r * sin(Math.PI * t / 8)
+        if (kotlin.math.abs(a) > 33 || e > 11 || e < -24) continue
+        val c = fromAngles(a, e, d)
+        if (free(c)) return Vec3(c.x - base.x, c.y - base.y, c.z - base.z)
+    }
+    return cur
 }
 
 /** N1: is [pt] (room frame) inside the rectangle of a panel at [pos]/[yawDeg]/[scale]? Used to keep link dots off text. */

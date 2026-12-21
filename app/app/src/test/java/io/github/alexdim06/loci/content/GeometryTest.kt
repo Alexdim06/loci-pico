@@ -40,3 +40,18 @@ class GeometryTest {
         }
     }
 }
+
+class NudgeTest {
+    @Test fun droppedPanelIsPushedOffTheOneItCovers() {
+        for (room in loci.ai.DemoRooms.all) {
+            val fit = fitToView(loci.layout.layoutRoom(room))
+            val ps = fit.placements
+            val a = ps[0]; val b = ps[1]
+            // drop panel 0 exactly onto panel 1
+            val onto = Vec3(b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z)
+            val off = nudgeFree(ps, fit.scales, mapOf(a.conceptId to onto), a.conceptId)
+            val moved = ps.mapIndexed { i, p -> if (i == 0) loci.layout.Placement(p.conceptId, Vec3(p.position.x + off.x, p.position.y + off.y, p.position.z + off.z), p.yawDeg) else p }
+            assert(!overlaps(moved, fit.scales)) { "${room.id}: still overlapping after nudge" }
+        }
+    }
+}

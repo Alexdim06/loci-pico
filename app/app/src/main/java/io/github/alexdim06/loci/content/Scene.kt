@@ -72,6 +72,14 @@ class Scene(private val ui: LociUi) {
     private var placements: List<Placement> = emptyList()
     private var scales: List<Float> = emptyList()
 
+    init { ui.settler = ::settle }
+
+    /** After a drag stops: move the panel to the nearest free spot if it covers another one. */
+    private fun settle(id: String) {
+        if (ui.app.screen !is Screen.Exploring || placements.isEmpty()) return
+        ui.setOffset(id, nudgeFree(placements, scales, ui.offsets, id))
+    }
+
     fun assemble() {
         root.addChild(main)
         holders.forEach { root.addChild(it) }
