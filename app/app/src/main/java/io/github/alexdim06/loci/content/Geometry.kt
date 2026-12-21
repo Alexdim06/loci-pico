@@ -29,7 +29,7 @@ private const val EYE = 1.5f
  * direction order but compress the angles into [topDeg - height, topDeg] elevation and +-[azMaxDeg] azimuth, shrinking
  * panels by the same factor so neighbours keep their gaps. Distances from the eye are unchanged.
  */
-fun fitToView(ps: List<loci.layout.Placement>, topDeg: Float = 16f, maxHeightDeg: Float = 34f, azMaxDeg: Float = 32f): Fit {
+fun fitToView(ps: List<loci.layout.Placement>, topDeg: Float = 16f, maxHeightDeg: Float = 40f, azMaxDeg: Float = 30f): Fit {
     if (ps.isEmpty()) return Fit(ps, emptyList())
     fun el(p: loci.layout.Placement) = Math.toDegrees(kotlin.math.atan2((p.position.y - EYE).toDouble(), kotlin.math.hypot(p.position.x.toDouble(), p.position.z.toDouble())))
     fun az(p: loci.layout.Placement) = Math.toDegrees(kotlin.math.atan2(p.position.x.toDouble(), -p.position.z.toDouble()))
@@ -53,5 +53,34 @@ fun fitToView(ps: List<loci.layout.Placement>, topDeg: Float = 16f, maxHeightDeg
         val d = kotlin.math.sqrt((p.position.x * p.position.x + (p.position.y - EYE) * (p.position.y - EYE) + p.position.z * p.position.z)) / 1.65f
         k * d * 0.92f
     }
-    return Fit(out, scales)
+    // N3: shrink every panel together until no two overlap as seen from the eye (never below half size).
+    var sc = scales
+    while (sc.any { it > 0.5f } && overlaps(out, sc)) sc = sc.map { it * 0.97f }
+    return Fit(out, sc)
+}
+
+const val PANEL_W = 0.70f // physical size of a concept panel at scale 1
+const val PANEL_H = 0.46f
+
+/** True if any two panels overlap in the view from the eye (angular rectangles, small gap included). */
+fun overlaps(ps: List<loci.layout.Placement>, scales: List<Float>, gapDeg: Double = 1.0): Boolean {
+    fun d(p: loci.layout.Placement) = kotlin.math.sqrt((p.position.x * p.position.x + (p.position.y - EYE) * (p.position.y - EYE) + p.position.z * p.position.z).toDouble())
+    fun el(p: loci.layout.Placement) = Math.toDegrees(kotlin.math.asin((p.position.y - EYE) / d(p)))
+    fun az(p: loci.layout.Placement) = Math.toDegrees(kotlin.math.atan2(p.position.x.toDouble(), -p.position.z.toDouble()))
+    fun hw(i: Int) = Math.toDegrees(kotlin.math.atan(PANEL_W / 2 * scales[i] / d(ps[i])))
+    fun hh(i: Int) = Math.toDegrees(kotlin.math.atan(PANEL_H / 2 * scales[i] / d(ps[i])))
+    for (i in ps.indices) for (j in i + 1 until ps.size) {
+        val dx = kotlin.math.abs(az(ps[i]) - az(ps[j])) * kotlin.math.cos(Math.toRadians(el(ps[i])))
+        val dy = kotlin.math.abs(el(ps[i]) - el(ps[j]))
+        if (dx < hw(i) + hw(j) + gapDeg && dy < hh(i) + hh(j) + gapDeg) return true
+    }
+    return false
+}
+
+/** N1: is [pt] (room frame) inside the rectangle of a panel at [pos]/[yawDeg]/[scale]? Used to keep link dots off text. */
+fun insidePanel(pt: Vec3, pos: Vec3, yawDeg: Float, scale: Float): Boolean {
+    val a = Math.toRadians(yawDeg.toDouble())
+    val dx = pt.x - pos.x; val dz = pt.z - pos.z
+    val lx = dx * cos(a) - dz * sin(a) // inverse of localToRoom's rotation
+    return kotlin.math.abs(lx) < PANEL_W / 2 * scale * 1.05 && kotlin.math.abs(pt.y - pos.y) < PANEL_H / 2 * scale * 1.05
 }

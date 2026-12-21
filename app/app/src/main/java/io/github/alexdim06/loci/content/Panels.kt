@@ -107,12 +107,12 @@ fun ConceptPanel(c: Concept, hideDetail: Boolean, current: Boolean) {
             .padding(mm * 24),
         verticalArrangement = Arrangement.spacedBy(mm * 8),
     ) {
-        Label(c.title, 46, Pal.Text, FontWeight.SemiBold, maxLines = 2)
+        Label(c.title, 54, Pal.Text, FontWeight.SemiBold, maxLines = 2)
         if (hideDetail) {
             Label(if (current) "?" else "…", 34, Pal.Dim)
         } else {
-            Label(c.summary, 31, Pal.Text, maxLines = 4)
-            Label(c.mnemonic, 27, Pal.Amber, italic = true, maxLines = 2)
+            Label(c.summary, 38, Pal.Text, maxLines = 3)
+            Label(c.mnemonic, 33, Pal.Amber, italic = true, maxLines = 1)
         }
     }
 }
@@ -148,9 +148,9 @@ fun MainPanel(ui: LociUi) {
             }
         }
         is Screen.WalkTest -> Glass(1000, rim = Pal.group(s.current.group)) {
-            Label(Strings.questionProgress(s.index, s.questions.size), 28, Pal.Dim)
-            Label(Strings.TURN_TO_SPOT, 28, Pal.Dim)
-            Label(s.current.question, 54, Pal.Text, FontWeight.SemiBold)
+            Label(Strings.questionProgress(s.index, s.questions.size), 38, Pal.Dim)
+            Label(Strings.TURN_TO_SPOT, 38, Pal.Dim)
+            Label(s.current.question, 60, Pal.Text, FontWeight.SemiBold)
             if (!ui.revealed) {
                 Btn(Strings.SHOW_ANSWER) { ui.revealed = true }
             } else {
@@ -164,7 +164,7 @@ fun MainPanel(ui: LociUi) {
         is Screen.Result -> Glass(1000) {
             Label(Strings.resultTitle(s.score, s.total), 70, Pal.Amber, FontWeight.SemiBold)
             Label(Strings.resultMessage(s.score, s.total), 38, Pal.Text)
-            if (s.missed.isNotEmpty()) Label("Missed: " + s.missed.joinToString(", ") { it.title }, 28, Pal.Bad, maxLines = 3)
+            if (s.missed.isNotEmpty()) Label("Missed: " + s.missed.joinToString(", ") { it.title }, 36, Pal.Text, maxLines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 if (s.missed.isNotEmpty()) Btn(Strings.RETRY_MISSED, Pal.Bad) { ui.dispatch(AppEvent.RetryMissed) }
                 Btn(Strings.HOME) { ui.dispatch(AppEvent.Home) }

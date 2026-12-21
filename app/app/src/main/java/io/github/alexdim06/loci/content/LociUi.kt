@@ -26,6 +26,8 @@ import loci.quiz.walkOrder
 class LociUi(private val context: Context) {
     private val prefs = context.getSharedPreferences("loci", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
+    // K5: generator is only touched on this single thread, so calls are serialised and never race with saveKey.
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var generator: RoomGenerator? = null
 
     var app by mutableStateOf(AppState(hasKey = !prefs.getString(KEY, null).isNullOrBlank()))
@@ -75,7 +77,7 @@ class LociUi(private val context: Context) {
 
     fun saveKey(key: String) {
         prefs.edit().putString(KEY, key.trim()).apply()
-        generator = null
+        worker.execute { generator = null }
         dispatch(AppEvent.KeySet(key.isNotBlank()))
     }
 
@@ -89,20 +91,20 @@ class LociUi(private val context: Context) {
     fun generate(topic: String) {
         dispatch(AppEvent.EnterTopic(topic))
         if (app.screen !is Screen.Generating) return
-        val gen = generator ?: RoomGenerator(effectiveProvider(), savedKey).also { generator = it }
+        val provider = effectiveProvider(); val key = savedKey // read on main, used on worker
         timeout = Runnable {
             if (app.screen is Screen.Generating) {
                 dispatch(AppEvent.Home)
                 localNotice = "That took too long. Try again, or pick a ready-made room."
             }
         }.also { main.postDelayed(it, GENERATION_TIMEOUT_MS) }
-        Thread {
-            val r = runCatching { gen.generate(topic) }.getOrElse {
+        worker.execute {
+            val r = runCatching { (generator ?: RoomGenerator(provider, key).also { generator = it }).generate(topic) }.getOrElse {
                 GenResult.Fallback(DemoRooms.closestDemo(topic), FallbackKind.OFFLINE, "unexpected error")
             }
             val kind = (r as? GenResult.Fallback)?.kind
             main.post { timeout?.let(main::removeCallbacks); timeout = null; dispatch(AppEvent.GenerationDone(topic.trim(), r.room, kind)) }
-        }.start()
+        }
     }
 
     /** Debug builds only: a local test server can replace the provider URL. Release builds never read it. */

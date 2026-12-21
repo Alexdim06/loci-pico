@@ -19,7 +19,7 @@ import loci.model.Room
 
 const val MAX_SLOTS = 12   // RoomValidator allows 3..12 concepts
 const val MAX_LINKS = 16
-const val DOTS = 6
+const val DOTS = 10
 const val MARKER_ID = "loci-marker-"
 private val MARKER_OFF = Vec3(0.29f, 0.19f, 0.09f) // top-right corner of the panel, in front of it
 
@@ -99,6 +99,7 @@ class Scene(private val ui: LociUi) {
         val offsets = ui.offsets
         val currentId = (s as? Screen.WalkTest)?.current?.id
         val world = HashMap<String, Vec3>()
+        val boxes = ArrayList<Triple<Vec3, Float, Float>>() // panel centre, yaw, scale, for keeping dots off text
         holders.forEachIndexed { i, h ->
             val c = room?.concepts?.getOrNull(i)
             val p = placements.firstOrNull { it.conceptId == c?.id }
@@ -109,6 +110,7 @@ class Scene(private val ui: LociUi) {
             val pos = Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
             h.tf().set(pos, p.yawDeg, scale)
             markers[i]?.tf()?.set(MARKER_OFF, 0f, if (c.id == currentId) 1.9f else 1f)
+            boxes += Triple(pos, p.yawDeg, scale)
             world[c.id] = localToRoom(pos, p.yawDeg, Vec3(MARKER_OFF.x * scale, MARKER_OFF.y * scale, MARKER_OFF.z * scale))
         }
         var d = 0
@@ -116,7 +118,7 @@ class Scene(private val ui: LociUi) {
             for (l in room.links) {
                 val a = world[l.from]; val b = world[l.to]
                 if (a == null || b == null || d + DOTS > dots.size) continue
-                linkDots(a, b, DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z - 0.03f)); d++ }
+                linkDots(a, b, DOTS).filter { q -> boxes.none { insidePanel(q, it.first, it.second, it.third) } }.forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z - 0.03f)); d++ }
             }
         }
         for (i in d until dots.size) dots[i].enabled = false

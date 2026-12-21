@@ -31,4 +31,12 @@ class GeometryTest {
             }
         }
     }
+
+    @Test fun noTwoPanelsOverlapInAnyDemoRoom() {
+        for (room in loci.ai.DemoRooms.all) {
+            val fit = fitToView(loci.layout.layoutRoom(room))
+            assert(!overlaps(fit.placements, fit.scales)) { "${room.id} overlaps; min scale ${fit.scales.min()}" }
+            println("${room.id}: scale ${fit.scales.min()}..${fit.scales.max()}")
+        }
+    }
 }
