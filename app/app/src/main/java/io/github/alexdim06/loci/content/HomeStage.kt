@@ -31,7 +31,7 @@ fun HomeStage() {
     val ui = LociUi.get(context)
     val models = remember { Models(context) }
     val scene = remember { Scene(ui, models) }
-    LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id }) { models.load(group); scene.modelsReady() } }
+    LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id }) { models.load(group); scene.modelsReady(group) } }
     LaunchedEffect(Unit) { while (true) withFrameNanos { scene.tick(it / 1e9) } }
     var lastDrag = 0L
 

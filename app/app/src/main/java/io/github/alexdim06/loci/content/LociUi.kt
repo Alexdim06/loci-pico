@@ -82,7 +82,12 @@ class LociUi(private val context: Context) {
 
     fun startTest() {
         val s = app.screen as? Screen.Exploring ?: return
-        dispatch(AppEvent.StartTest(walkOrder(s.room, placements(s.room))))
+        val base = placements(s.room)
+        val now = fitToView(base).placements.associate { p ->
+            val o = offsets[p.conceptId] ?: Vec3(0f, 0f, 0f)
+            p.conceptId to Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
+        }
+        dispatch(AppEvent.StartTest(walkOrder(s.room, base, now)))
     }
 
     fun move(conceptId: String, dx: Float, dy: Float, dz: Float) {
@@ -113,18 +118,20 @@ class LociUi(private val context: Context) {
         dispatch(AppEvent.EnterTopic(topic))
         if (app.screen !is Screen.Generating) return
         val provider = effectiveProvider(); val key = savedKey // read on main, used on worker
-        timeout = Runnable {
+        val mine = Runnable {
+            timeout = null // a late answer no longer counts
             if (app.screen is Screen.Generating) {
                 dispatch(AppEvent.Home)
                 localNotice = "That took too long. Try again, or pick a ready-made room."
             }
-        }.also { main.postDelayed(it, GENERATION_TIMEOUT_MS) }
+        }
+        timeout = mine; main.postDelayed(mine, GENERATION_TIMEOUT_MS)
         worker.execute {
             val r = runCatching { (generator ?: RoomGenerator(provider, key).also { generator = it }).generate(topic) }.getOrElse {
                 GenResult.Fallback(DemoRooms.closestDemo(topic), FallbackKind.OFFLINE, "unexpected error")
             }
             val kind = (r as? GenResult.Fallback)?.kind
-            main.post { timeout?.let(main::removeCallbacks); timeout = null; dispatch(AppEvent.GenerationDone(topic.trim(), r.room, kind)) }
+            main.post { if (timeout !== mine) return@post; main.removeCallbacks(mine); timeout = null; dispatch(AppEvent.GenerationDone(topic.trim(), r.room, kind)) }
         }
     }
 

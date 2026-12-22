@@ -4,7 +4,7 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-68%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-69%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
@@ -41,7 +41,7 @@ flowchart LR
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 68 unit tests.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 69 unit tests.
 - `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
@@ -67,7 +67,7 @@ These studies support the method, not Loci itself. Loci has been tested only by 
 
 ## Quality
 
-- 79 passing unit tests: 68 for the core, 11 for the app (geometry, layout fit, saved state, a model for every idea).
+- 80 passing unit tests: 69 for the core, 11 for the app (geometry, layout fit, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.

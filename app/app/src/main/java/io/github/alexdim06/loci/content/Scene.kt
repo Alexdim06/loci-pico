@@ -98,9 +98,9 @@ class Scene(private val ui: LociUi, private val models: Models) {
     }
 
     /** Called after each group of models is in memory: assembles the heart and swaps the plain markers for the objects. */
-    fun modelsReady() {
+    fun modelsReady(group: String) {
         for (p in HEART_PARTS) if (p !in glows) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Glow(it) }
-        if (builtRoom != null) rebuild(builtRoom)
+        if (builtRoom?.id == group) rebuild(builtRoom) // other rooms are left alone, so a drag is not interrupted
         sync()
     }
 

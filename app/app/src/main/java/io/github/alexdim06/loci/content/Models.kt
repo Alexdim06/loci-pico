@@ -1,11 +1,13 @@
 package io.github.alexdim06.loci.content
 
 import android.content.Context
+import androidx.compose.runtime.mutableStateMapOf
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.resource.Material
 import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.math.Color4
+import kotlinx.coroutines.CancellationException
 
 /** Parts of the 3D heart, one file each so the part a question asks about can glow. Built by tools/make_models.py. */
 val HEART_PARTS = listOf("right_atrium", "tricuspid", "right_ventricle", "lungs", "left_atrium", "mitral", "left_ventricle", "aorta", "sa_node")
@@ -13,14 +15,14 @@ val HEART_PARTS = listOf("right_atrium", "tricuspid", "right_ventricle", "lungs"
 /** Bundled GLB models by file name without extension: "<roomId>_<conceptId>" and "heart_<conceptId>". */
 class Models(context: Context) {
     private val names = context.assets.list("models").orEmpty().map { it.removeSuffix(".glb") }
-    private val loaded = HashMap<String, Entity>()
-    operator fun contains(name: String) = name in names
+    private val loaded = mutableStateMapOf<String, Entity>() // observed by panels: a model that failed to load does not count
+    operator fun contains(name: String) = name in loaded
     operator fun get(name: String): Entity? = loaded[name]
 
     /** A model that fails to load is skipped: the scene then keeps the plain marker shape. */
     suspend fun load(group: String) = names.filter { it.startsWith("${group}_") && it !in loaded }.forEach { n ->
         runCatching { Entity.loadSuspend("asset://models/$n.glb") }
-            .onSuccess { loaded[n] = it }.onFailure { android.util.Log.w("Loci", "model $n", it) }
+            .onSuccess { loaded[n] = it }.onFailure { if (it is CancellationException) throw it; android.util.Log.w("Loci", "model $n", it) }
     }
 }
 

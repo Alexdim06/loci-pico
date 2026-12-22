@@ -19,6 +19,14 @@ class WalkTestTest {
         assertEquals(outer.sortedByDescending(::az), outer, "outer right -> left")
     }
 
+    @Test fun walkFollowsObjectsThatWereMoved() {
+        val r = room(listOf(concept("a"), concept("b"), concept("c"))); val p = layoutRoom(r)
+        val before = walkOrder(r, p).map { it.id }
+        val pos = p.associate { it.conceptId to it.position }
+        val swapped = pos + mapOf(before[0] to pos.getValue(before[2]), before[2] to pos.getValue(before[0]))
+        assertEquals(before.reversed(), walkOrder(r, p, swapped).map { it.id })
+    }
+
     @Test fun unplacedGoLast() {
         val r = room(listOf(concept("x"), concept("a")))
         assertEquals(listOf("a", "x"), walkOrder(r, layoutRoom(room(listOf(concept("a"))))).map { it.id })
