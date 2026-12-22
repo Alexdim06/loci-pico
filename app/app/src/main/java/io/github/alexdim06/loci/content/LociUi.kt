@@ -20,6 +20,10 @@ import loci.layout.Placement
 import loci.layout.Vec3
 import loci.layout.layoutRoom
 import loci.model.Room
+import loci.model.Concept
+import loci.quiz.PastWalk
+import loci.quiz.nextRecall
+import loci.quiz.pastScore
 import loci.quiz.walkOrder
 
 /** Single source of truth for the UI: core's reducer state plus a few view-only fields. */
@@ -65,6 +69,24 @@ class LociUi(private val context: Context) {
 
     fun placements(room: Room): List<Placement> = layoutRoom(room)
 
+    private var walks by mutableStateOf(Persist.decodeWalks(prefs.getString("walks", null)))
+    val recall: PastWalk? get() = nextRecall(walks.values, System.currentTimeMillis())
+
+    /** The saved room comes back with every object where it was left, and the test starts at once. */
+    fun walkAgain(w: PastWalk) {
+        if (app.screen != Screen.Pick) return
+        offsets = w.offsets.filterValues { it.size == 3 }.mapValues { (_, o) -> Vec3(o[0], o[1], o[2]) }
+        movedIds = offsets.keys
+        dispatch(AppEvent.WalkAgain(w.room, route(w.room), pastScore(w, System.currentTimeMillis())))
+    }
+
+    private fun remember(room: Room, score: Int) {
+        val walk = PastWalk(room, offsets.mapValues { (_, o) -> listOf(o.x, o.y, o.z) }, score, room.concepts.size, System.currentTimeMillis())
+        // shortcut: only the last 12 rooms are kept, raise it if people build more than that
+        walks = (walks - room.id + (room.id to walk)).entries.sortedByDescending { it.value.at }.take(12).associate { it.toPair() }
+        prefs.edit().putString("walks", Persist.encodeWalks(walks)).apply()
+    }
+
     fun dispatch(e: AppEvent) {
         val before = app.screen
         app = loci.flow.reduce(app, e)
@@ -73,7 +95,10 @@ class LociUi(private val context: Context) {
         if (after::class != before::class || (after is Screen.WalkTest && before is Screen.WalkTest && after.index != before.index)) revealed = false
         when {
             after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); Sfx.play(Sfx.Kind.SPAWN) }
-            after is Screen.Result && before !is Screen.Result -> Sfx.play(Sfx.Kind.FINISH)
+            after is Screen.Result && before !is Screen.Result -> {
+                if (after.total == after.room.concepts.size) remember(after.room, after.score) // a retry of missed spots is not a full walk
+                Sfx.play(Sfx.Kind.FINISH)
+            }
         }
         if (e is AppEvent.Answer && before is Screen.WalkTest && after !is Screen.Result) Sfx.play(if (e.correct) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         if (e is AppEvent.Answer && after is Screen.Result) Sfx.play(if (e.correct) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
@@ -82,12 +107,16 @@ class LociUi(private val context: Context) {
 
     fun startTest() {
         val s = app.screen as? Screen.Exploring ?: return
-        val base = placements(s.room)
+        dispatch(AppEvent.StartTest(route(s.room)))
+    }
+
+    private fun route(room: Room): List<Concept> {
+        val base = placements(room)
         val now = fitToView(base).placements.associate { p ->
             val o = offsets[p.conceptId] ?: Vec3(0f, 0f, 0f)
             p.conceptId to Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
         }
-        dispatch(AppEvent.StartTest(walkOrder(s.room, base, now)))
+        return walkOrder(room, base, now)
     }
 
     fun move(conceptId: String, dx: Float, dy: Float, dz: Float) {

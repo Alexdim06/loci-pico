@@ -1,0 +1,16 @@
+# Loci in three minutes
+
+1. Install the APK from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest), open Loci and skip the cards.
+2. Choose **The Human Heart**. Nine objects stand around you. Drag one to another spot.
+3. Press **Walk the test**. The names vanish, the objects stay, and the heart lights up the part in question.
+4. Answer all nine, then press **Home**. Press the green **Walk again** button: your objects are back where you left them, and the result shows both scores. It is meant for the next day, but it works at once.
+
+| What to check | Where |
+| --- | --- |
+| The test visits objects along a route, also after you move them | [`WalkTest.kt`](core/src/main/kotlin/loci/quiz/WalkTest.kt), [test](core/src/test/kotlin/loci/quiz/WalkTestTest.kt) |
+| Walking a saved room again | [`Recall.kt`](core/src/main/kotlin/loci/quiz/Recall.kt), [test](core/src/test/kotlin/loci/quiz/RecallTest.kt) |
+| Panels fit the view and move aside when they collide | [`Geometry.kt`](app/app/src/main/java/io/github/alexdim06/loci/content/Geometry.kt), [test](app/app/src/test/java/io/github/alexdim06/loci/content/GeometryTest.kt) |
+| Every screen change is one pure function | [`AppFlow.kt`](core/src/main/kotlin/loci/flow/AppFlow.kt), [test](core/src/test/kotlin/loci/flow/AppFlowTest.kt) |
+| All 63 models are our own | [`tools/make_models.py`](tools/make_models.py) |
+
+Not measured: whether Loci improves learning. Not tested: a real headset. Everything here was run in the official PICO emulator.

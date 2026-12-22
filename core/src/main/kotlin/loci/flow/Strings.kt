@@ -28,6 +28,8 @@ object Strings {
     const val NEW_ROOM = "Pick another room"
 
     // Pick screen
+    const val RECALL_SECTION = "Your objects are still where you left them"
+    fun recall(title: String, past: String) = "Walk again: $title ($past)"
     const val PICK_TITLE = "Choose a room"
     const val DEMO_SECTION = "Ready-made rooms (work offline)"
     const val LIVE_SECTION = "Build a room from any topic"
@@ -60,6 +62,8 @@ object Strings {
     // Walk test
     fun questionProgress(index: Int, total: Int) = "Spot ${index + 1} of $total"
     const val TURN_TO_SPOT = "Think of the object. What does it stand for?"
+
+    fun lastTime(before: String) = "Last time: $before"
 
     // Result by score band
     fun resultTitle(score: Int, total: Int) = "$score / $total remembered"

@@ -19,6 +19,16 @@ class AppFlowTest {
         assertEquals(listOf("b"), r.missed.map { it.id })
     }
 
+    @Test fun walkAgainGoesStraightToTheTestAndKeepsTheOldScore() {
+        val again = WalkAgain(room, room.concepts, "1 / 3, a day ago")
+        val s = run(Skip, again, Answer(true), Answer(true), Answer(false))
+        assertEquals("1 / 3, a day ago", assertIs<Screen.Result>(s.screen).before)
+        assertNull(assertIs<Screen.WalkTest>(reduce(s, RetryMissed).screen).before)
+        val exploring = run(Skip, PickDemo(room))
+        assertEquals(exploring, reduce(exploring, again))
+        assertEquals(Screen.Pick, run(Skip, WalkAgain(room, emptyList(), "x")).screen)
+    }
+
     @Test fun movedCountTracksPanels() {
         val s = run(Skip, PickDemo(room), PanelMoved, PanelMoved)
         assertEquals(2, assertIs<Screen.Exploring>(s.screen).movedCount)

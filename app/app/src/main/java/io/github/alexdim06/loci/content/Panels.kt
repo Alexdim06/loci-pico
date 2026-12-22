@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import loci.quiz.pastScore
 import loci.ai.Providers
 import loci.flow.AppEvent
 import loci.flow.Screen
@@ -163,6 +163,7 @@ fun MainPanel(ui: LociUi) {
         }
         is Screen.Result -> Glass(1000) {
             Label(Strings.resultTitle(s.score, s.total), 70, Pal.Amber, FontWeight.SemiBold)
+            s.before?.let { Label(Strings.lastTime(it), 44, Pal.Ok, FontWeight.SemiBold) }
             Label(Strings.resultMessage(s.score, s.total), 38, Pal.Text)
             if (s.missed.isNotEmpty()) Label("Missed: " + s.missed.joinToString(", ") { it.title }, 36, Pal.Text, maxLines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
@@ -176,21 +177,28 @@ fun MainPanel(ui: LociUi) {
 @Composable
 private fun PickPanel(ui: LociUi) {
     val mm = rememberMm()
+    val recall = ui.recall
     Glass(1200) {
         (ui.app.notice ?: ui.localNotice)?.let { Label(it, 34, Pal.Amber) }
         if (ui.settingsOpen) {
             SettingsBlock(ui)
             return@Glass
         }
-        Label(Strings.PICK_TITLE, 60, Pal.Amber, FontWeight.SemiBold)
-        Label(Strings.DEMO_SECTION, 34, Pal.Dim)
+        recall?.let { w ->
+            Label(Strings.RECALL_SECTION, 34, Pal.Dim)
+            Btn(Strings.recall(w.room.title, pastScore(w, System.currentTimeMillis())), Pal.Ok) { ui.walkAgain(w) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(mm * 40), verticalAlignment = Alignment.CenterVertically) {
+            Label(Strings.PICK_TITLE, 60, Pal.Amber, FontWeight.SemiBold)
+            Btn(Strings.USE_OWN_KEY, filled = false) { ui.settingsOpen = true }
+        }
+        // Panels are cut off at about 1.2 x 0.66 m, so the walk-again button takes the place of this line.
+        if (recall == null) Label(Strings.DEMO_SECTION, 34, Pal.Dim)
         ui.demos.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(mm * 20)) {
                 pair.forEach { r -> Btn(r.title) { ui.dispatch(AppEvent.PickDemo(r)) } }
             }
         }
-        Spacer(Modifier.height(mm * 6))
-        Btn(Strings.USE_OWN_KEY, filled = false) { ui.settingsOpen = true }
     }
 }
 

@@ -16,10 +16,11 @@ sealed interface Screen {
         val index: Int = 0,
         val correct: Int = 0,
         val missed: List<Concept> = emptyList(),
+        val before: String? = null, // last score, when an old room is walked again from memory
     ) : Screen {
         val current: Concept get() = questions[index]
     }
-    data class Result(val room: Room, val score: Int, val total: Int, val missed: List<Concept>) : Screen
+    data class Result(val room: Room, val score: Int, val total: Int, val missed: List<Concept>, val before: String? = null) : Screen
 }
 
 /** [notice] is a one-shot toast; it is cleared by the next transition. */
@@ -40,6 +41,8 @@ sealed interface AppEvent {
     data class GenerationDone(val topic: String, val room: Room, val fallback: FallbackKind? = null) : AppEvent
     data object PanelMoved : AppEvent
     data class StartTest(val questions: List<Concept>) : AppEvent
+    /** Walk a saved room again straight from the pick screen: no names, only the objects where they were left. */
+    data class WalkAgain(val room: Room, val questions: List<Concept>, val before: String) : AppEvent
     data class Answer(val correct: Boolean) : AppEvent
     data object RetryMissed : AppEvent
     data object Home : AppEvent
@@ -74,11 +77,13 @@ fun reduce(state: AppState, event: AppEvent): AppState {
             if (s is Screen.Exploring) state.copy(screen = s.copy(movedCount = s.movedCount + 1)) else state
         is AppEvent.StartTest ->
             if (s is Screen.Exploring && event.questions.isNotEmpty()) go(Screen.WalkTest(s.room, event.questions)) else state
+        is AppEvent.WalkAgain ->
+            if (s == Screen.Pick && event.questions.isNotEmpty()) go(Screen.WalkTest(event.room, event.questions, before = event.before)) else state
         is AppEvent.Answer -> if (s !is Screen.WalkTest) state else {
             val correct = s.correct + if (event.correct) 1 else 0
             val missed = if (event.correct) s.missed else s.missed + s.current
             if (s.index + 1 < s.questions.size) go(s.copy(index = s.index + 1, correct = correct, missed = missed))
-            else go(Screen.Result(s.room, correct, s.questions.size, missed))
+            else go(Screen.Result(s.room, correct, s.questions.size, missed, s.before))
         }
         AppEvent.RetryMissed ->
             if (s is Screen.Result && s.missed.isNotEmpty()) go(Screen.WalkTest(s.room, s.missed)) else state
