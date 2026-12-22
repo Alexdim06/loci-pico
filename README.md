@@ -56,6 +56,13 @@ cd app && ./gradlew assembleDebug
 
 Install and launch with `pico-cli app install` / `pico-cli app launch` (set `PICO_HOME` to your PICO install folder).
 
+## Why a memory palace in a headset
+
+- Krokos, Plaisant and Varshney found better recall of faces placed in a virtual palace with a headset than on a desktop screen ([Virtual Reality, 2018](https://doi.org/10.1007/s10055-018-0346-3)).
+- Legge and colleagues found that a virtual room worked as well as a familiar real one for the method of loci ([Acta Psychologica, 2012](https://doi.org/10.1016/j.actpsy.2012.09.002)).
+
+These studies support the method, not Loci itself. Loci has been tested only by its developer, in the emulator, and its effect on learning has not been measured.
+
 ## Quality
 
 - 79 passing unit tests: 68 for the core, 11 for the app (geometry, layout fit, saved state, heart models).
