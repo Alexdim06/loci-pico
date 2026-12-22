@@ -19,8 +19,8 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 
 <p align="center"><img src="docs/objects.jpg" alt="All 54 memory objects and the heart" width="720"></p>
 
-1. Download `app-release.apk` (debug-signed, for testing) from the latest GitHub release (link added at release time).
-2. Install it in the PICO emulator, or on a device: `pico-cli app install app-release.apk`.
+1. Download `loci-1.0.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
+2. Install it in the PICO emulator, or on a device: `pico-cli app install loci-1.0.apk`.
 3. Launch **Loci**, step through the three onboarding cards, choose a room.
 
 **Optional live mode:** paste your own free Groq or Gemini key under "Use my own free key", type any topic and Loci builds a room. No key is bundled in the app; the key stays on the device. If the request fails, Loci falls back to a ready-made room with a friendly note.
