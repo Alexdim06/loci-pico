@@ -1,6 +1,7 @@
 package loci.flow
 
 import loci.ai.FallbackKind
+import loci.quiz.Landing
 
 /** All English UI copy. Keep lines short: panels are read at arm's length. */
 object Strings {
@@ -64,6 +65,14 @@ object Strings {
     const val TURN_TO_SPOT = "Think of the object. What does it stand for?"
 
     fun lastTime(before: String) = "Last time: $before"
+
+    // Where was it?
+    const val WHERE = "Where was it?"
+    const val WHERE_HINT = "The room is empty. Drag this object back to its spot."
+    const val PLACE = "It was here"
+    fun landed(l: Landing) = if (l.right) "Right spot, ${l.cm} cm off" else "Not there: ${l.cm} cm off"
+    fun placedTitle(ls: List<Landing>) = "${ls.count { it.right }} / ${ls.size} back in place"
+    fun placedMessage(ls: List<Landing>) = "On average ${ls.sumOf { it.cm } / ls.size} cm from the real spot."
 
     // Result by score band
     fun resultTitle(score: Int, total: Int) = "$score / $total remembered"

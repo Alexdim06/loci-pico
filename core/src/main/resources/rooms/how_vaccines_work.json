@@ -30,8 +30,8 @@
       "mnemonic": "A training dummy wearing the villain's mask.",
       "marker": "cylinder",
       "group": 0,
-      "question": "A vaccine trains immunity with a harmless piece of what?",
-      "answer": "A germ"
+      "question": "What trains immunity with a harmless piece of a germ?",
+      "answer": "Vaccine"
     },
     {
       "id": "innate",
@@ -50,8 +50,8 @@
       "mnemonic": "A crowd of Y-shaped grappling hooks clamping onto the villain.",
       "marker": "pyramid",
       "group": 1,
-      "question": "What Y-shaped proteins do B cells produce?",
-      "answer": "Antibodies"
+      "question": "Which cells make the Y-shaped proteins that stick to a germ?",
+      "answer": "B cells"
     },
     {
       "id": "t_cells",
@@ -61,7 +61,7 @@
       "marker": "cube",
       "group": 1,
       "question": "Which cells destroy infected body cells?",
-      "answer": "Killer T cells"
+      "answer": "T cells"
     },
     {
       "id": "memory",

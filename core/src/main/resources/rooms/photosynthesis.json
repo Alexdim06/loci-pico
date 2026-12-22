@@ -10,8 +10,8 @@
       "mnemonic": "A chef baking a sugar cake from just air, water and a sunbeam.",
       "marker": "book",
       "group": 0,
-      "question": "What sugar does photosynthesis produce?",
-      "answer": "Glucose"
+      "question": "What sums it up: CO2, water and light in, sugar and oxygen out?",
+      "answer": "The overall equation"
     },
     {
       "id": "chloroplast",
@@ -30,8 +30,8 @@
       "mnemonic": "A green mirror bouncing green light while gobbling red and blue candies.",
       "marker": "sphere",
       "group": 0,
-      "question": "Which colour of light does chlorophyll mostly reflect?",
-      "answer": "Green"
+      "question": "Which green pigment absorbs light?",
+      "answer": "Chlorophyll"
     },
     {
       "id": "light_reactions",
@@ -40,8 +40,8 @@
       "mnemonic": "Sunbeams charging a row of glowing batteries on the pancake stack.",
       "marker": "star",
       "group": 1,
-      "question": "Where do the light-dependent reactions occur?",
-      "answer": "Thylakoid membranes"
+      "question": "Which reactions happen in the thylakoid membranes?",
+      "answer": "Light-dependent reactions"
     },
     {
       "id": "photolysis",
@@ -50,8 +50,8 @@
       "mnemonic": "A karate chop splitting a water droplet, releasing a balloon labelled O2.",
       "marker": "pyramid",
       "group": 1,
-      "question": "Where does the oxygen released in photosynthesis come from?",
-      "answer": "Water"
+      "question": "Which step releases the oxygen we breathe?",
+      "answer": "Splitting water"
     },
     {
       "id": "calvin",

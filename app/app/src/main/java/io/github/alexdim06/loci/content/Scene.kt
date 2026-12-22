@@ -23,7 +23,7 @@ const val MAX_LINKS = 16
 const val DOTS = 10
 const val MARKER_ID = "loci-marker-"
 private val MARKER_OFF = Vec3(0.29f, 0.19f, 0.09f) // top-right corner of the panel, in front of it
-private val OBJECT_OFF = Vec3(0.21f, 0.34f, 0.06f) // 3D memory objects are bigger, so they stand on the panel's top edge
+private val OBJECT_OFF = Vec3(0.21f, 0.27f, 0.06f) // 3D memory objects are bigger, so they stand on the panel's top edge
 private val TEST_OFF = Vec3(0f, 0.22f, 0.06f)      // walk test: the object alone in its place
 private val ASKED_OFF = Vec3(0f, 0.40f, 0.02f)     // the object being asked about, raised so its label stays readable
 private const val OBJECT_SIZE = 0.26f
@@ -136,10 +136,12 @@ class Scene(private val ui: LociUi, private val models: Models) {
 
     fun sync() {
         val s = ui.app.screen
-        val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; else -> null }
+        val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; is Screen.Placing -> s.room; else -> null }
         if (room !== builtRoom) rebuild(room)
         val offsets = ui.offsets
-        val testing = s is Screen.WalkTest
+        val placing = s as? Screen.Placing
+        val testing = s is Screen.WalkTest || placing != null
+        val back = placing?.items?.take(placing.landings.size)?.map { it.id }.orEmpty() // these stand in the room again
         val currentId = (s as? Screen.WalkTest)?.current?.id
         spinning = null
         heart.enabled = room?.id == "human_heart" && glows.isNotEmpty()
@@ -150,14 +152,16 @@ class Scene(private val ui: LociUi, private val models: Models) {
         holders.forEachIndexed { i, h ->
             val c = room?.concepts?.getOrNull(i)
             val p = placements.firstOrNull { it.conceptId == c?.id }
-            h.enabled = c != null && p != null
+            val inHand = placing != null && !placing.shown && placing.current?.id == c?.id
+            h.enabled = c != null && p != null && (placing == null || inHand || c.id in back)
             if (c == null || p == null) return@forEachIndexed
             val scale = scales.getOrElse(placements.indexOf(p)) { 1f }
             val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
-            val pos = Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
-            h.tf().set(pos, p.yawDeg, scale)
+            val near = if (ui.openId == c.id) 0.85f else 1f // an open card is taller, so it comes forward over its neighbours
+            val pos = if (inHand) ui.held else Vec3((p.position.x + o.x) * near, 1.5f + (p.position.y + o.y - 1.5f) * near, (p.position.z + o.z) * near)
+            h.tf().set(pos, if (inHand) 0f else p.yawDeg, scale)
             val model = models[Props.file(room, c)]
-            val off = if (c.id == currentId) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
+            val off = if (c.id == currentId || (placing?.shown == true && c.id == placing.current?.id)) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
             markers[i]?.tf()?.set(off, 0f, if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f)
             if (c.id == currentId) spinning = markers[i]
             boxes += Triple(pos, p.yawDeg, scale)
@@ -171,10 +175,13 @@ class Scene(private val ui: LociUi, private val models: Models) {
                 linkDots(a, b, DOTS).filter { q -> boxes.none { insidePanel(q, it.first, it.second, it.third) } }.forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z - 0.03f)); d++ }
             }
         }
+        if (placing?.shown == true) world[placing.current?.id]?.let { a -> // from the real spot to where the player put it
+            linkDots(a, Vec3(ui.held.x, ui.held.y + TEST_OFF.y, ui.held.z), DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z)); d++ }
+        }
         for (i in d until dots.size) dots[i].enabled = false
         // Big screens sit straight ahead. During exploring/test the control/question panel has a fixed spot above the
         // fitted panel block (elevation ~+22 deg, 1.4 m away), so it never covers a concept panel.
-        val hud = s is Screen.Exploring || s is Screen.WalkTest
+        val hud = s is Screen.Exploring || s is Screen.WalkTest || placing != null
         main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.40f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) 0.5f else 1f)
     }
 }

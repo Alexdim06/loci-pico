@@ -148,8 +148,9 @@ class RoomGenerator(
             You build a memory palace (method of loci) for a learner. Reply with ONLY one JSON object, no prose, no code fences:
             {"id":"snake_case","title":"...","topic":"...","concepts":[{"id":"snake_case","title":"...","summary":"one factual sentence, at most 95 characters",
             "prop":"one object from the list below, copied exactly","mnemonic":"THAT object acting out the idea, vivid and slightly absurd, at most 65 characters",
-            "group":0,"question":"short quiz question","answer":"<=60 chars"}],"links":[{"from":"id","to":"id","label":"short relation"}]}
+            "group":0,"question":"short question whose answer is this concept","answer":"<=60 chars"}],"links":[{"from":"id","to":"id","label":"short relation"}]}
             Rules: 7-10 concepts, unique ids; group 0 = basics, 1 = core, 2 = advanced; links only between existing ids, no self-links; English; be accurate.
+            In the test the learner sees only the object, so a question must never contain its concept's title, and the answer is the title or a short form of it.
             The objects are real 3D models standing in the learner's room. Pick the object whose look or action fits the idea best and use each object at most once.
             Objects: ${Props.ALL.keys.shuffled(kotlin.random.Random(normalizeTopic(topic).hashCode())).joinToString("; ")}
         """.trimIndent()

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,22 +95,22 @@ fun Glass(widthMm: Int, rim: Color = Pal.Amber, content: @Composable () -> Unit)
     ) { content() }
 }
 
-/** Panel that floats at the concept's placement. When [asked] in the walk test its text waits for the reveal;
+/** Panel that floats at the concept's placement: name and image, and the fact once it is [open]. When [asked] in the walk test its text waits for the reveal;
  * without a 3D object the mnemonic is the cue. */
 @Composable
-fun ConceptPanel(c: Concept, asked: Boolean, revealed: Boolean, hasObject: Boolean) {
+fun ConceptPanel(c: Concept, asked: Boolean, revealed: Boolean, hasObject: Boolean, open: Boolean, onTap: () -> Unit) {
     val mm = rememberMm()
     val rim = if (asked) Color.White else Pal.group(c.group)
     val shape = RoundedCornerShape(mm * 30)
     Column(
-        Modifier.width(mm * 700).background(Pal.Glass, shape)
+        Modifier.width(mm * 700).heightIn(min = mm * if (asked) 0 else 300).clickable(enabled = !asked, onClick = onTap).background(if (open) Pal.Glass.copy(alpha = 1f) else Pal.Glass, shape)
             .border(BorderStroke(mm * if (asked) 10 else 3, rim.copy(alpha = if (asked) 1f else 0.6f)), shape)
             .padding(mm * 24),
-        verticalArrangement = Arrangement.spacedBy(mm * 8),
+        verticalArrangement = Arrangement.spacedBy(mm * 8, Alignment.CenterVertically),
     ) {
         Label(if (asked && !revealed) (if (hasObject) "?" else c.mnemonic) else c.title, 54, Pal.Text, FontWeight.SemiBold, maxLines = 3)
-        if (!asked) Label(c.summary, 38, Pal.Text, maxLines = 3)
-        if (!asked || revealed) Label(c.mnemonic, 36, Pal.Amber, italic = true, maxLines = 2)
+        if (open) Label(c.summary, 38, Pal.Text)
+        if (!asked || revealed) Label(c.mnemonic, 40, Pal.Amber, italic = true, maxLines = if (open) Int.MAX_VALUE else 3)
     }
 }
 
@@ -137,7 +138,7 @@ fun MainPanel(ui: LociUi) {
         is Screen.Exploring -> Glass(1000) {
             st.notice?.let { Label(it, 34, Pal.Amber) }
             Label(s.room.title, 40, Pal.Amber, FontWeight.SemiBold)
-            Label(if (s.movedCount == 0) "Each object stands for one idea. Drag it to a spot you will remember." else Strings.MOVED_HINT, 38, Pal.Text)
+            Label(if (s.movedCount == 0) "Each object stands for one idea. Tap a card to read it, drag the object to a spot you will remember." else Strings.MOVED_HINT, 38, Pal.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(Strings.START_TEST) { ui.startTest() }
                 Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
@@ -167,7 +168,25 @@ fun MainPanel(ui: LociUi) {
             if (s.missed.isNotEmpty()) Label("Missed: " + s.missed.joinToString(", ") { it.title }, 36, Pal.Text, maxLines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 if (s.missed.isNotEmpty()) Btn(Strings.RETRY_MISSED, Pal.Bad) { ui.dispatch(AppEvent.RetryMissed) }
+                Btn(Strings.WHERE, Pal.Ok) { ui.startPlacing() }
+                Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
+            }
+        }
+        is Screen.Placing -> Glass(1000) {
+            val c = s.current
+            if (c == null) {
+                Label(Strings.placedTitle(s.landings), 70, Pal.Amber, FontWeight.SemiBold)
+                Label(Strings.placedMessage(s.landings), 38, Pal.Text)
                 Btn(Strings.HOME) { ui.dispatch(AppEvent.Home) }
+            } else {
+                Label("${Strings.WHERE}   ${s.index + 1} / ${s.items.size}", 38, Pal.Dim)
+                if (s.shown) Label(Strings.landed(s.landings.last()), 60, if (s.landings.last().right) Pal.Ok else Pal.Bad, FontWeight.SemiBold)
+                else Label(Strings.WHERE_HINT, 54, Pal.Text, FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                    if (s.shown) Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
+                    else if (ui.held != LociUi.HELD) Btn(Strings.PLACE) { ui.place() }
+                    Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
+                }
             }
         }
     }

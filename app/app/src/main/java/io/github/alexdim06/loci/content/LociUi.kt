@@ -22,6 +22,7 @@ import loci.layout.layoutRoom
 import loci.model.Room
 import loci.model.Concept
 import loci.quiz.PastWalk
+import loci.quiz.landing
 import loci.quiz.nextRecall
 import loci.quiz.pastScore
 import loci.quiz.walkOrder
@@ -92,6 +93,9 @@ class LociUi(private val context: Context) {
         val after = app.screen
         if (after !is Screen.Pick) localNotice = null
         if (after::class != before::class || (after is Screen.WalkTest && before is Screen.WalkTest && after.index != before.index)) revealed = false
+        if (after !is Screen.Exploring) openId = null
+        if (after is Screen.Placing && !after.shown) held = HELD
+        if (e is AppEvent.Placed) Sfx.play(if (e.landing.right) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         when {
             after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); Sfx.play(Sfx.Kind.SPAWN) }
             after is Screen.Result && before !is Screen.Result -> {
@@ -109,14 +113,31 @@ class LociUi(private val context: Context) {
         dispatch(AppEvent.StartTest(route(s.room)))
     }
 
-    private fun route(room: Room): List<Concept> {
-        val base = placements(room)
-        val now = fitToView(base).placements.associate { p ->
+    /** The idea whose card is open for reading. */
+    var openId by mutableStateOf<String?>(null)
+
+    /** Where the player is holding the object in "Where was it?"; it starts within reach, straight ahead. */
+    var held by mutableStateOf(HELD)
+        private set
+    fun hold(dx: Float, dy: Float, dz: Float) { held = Vec3(held.x + dx, held.y + dy, held.z + dz) }
+
+    // shortcut: five objects keep it under a minute, raise it if players want the whole room
+    fun startPlacing() { (app.screen as? Screen.Result)?.let { dispatch(AppEvent.StartPlacing(it.room.concepts.shuffled().take(5))) } }
+
+    fun place() {
+        val s = app.screen as? Screen.Placing ?: return
+        val c = s.current ?: return
+        if (!s.shown) dispatch(AppEvent.Placed(landing(c.id, held, spots(s.room))))
+    }
+
+    private fun route(room: Room): List<Concept> = walkOrder(room, placements(room), spots(room))
+
+    /** Where every object of [room] stands now. */
+    private fun spots(room: Room): Map<String, Vec3> =
+        fitToView(placements(room)).placements.associate { p ->
             val o = offsets[p.conceptId] ?: Vec3(0f, 0f, 0f)
             p.conceptId to Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
         }
-        return walkOrder(room, base, now)
-    }
 
     fun move(conceptId: String, dx: Float, dy: Float, dz: Float) {
         val o = offsets[conceptId] ?: Vec3(0f, 0f, 0f)
@@ -171,6 +192,7 @@ class LociUi(private val context: Context) {
     }
 
     companion object {
+        val HELD = Vec3(0f, 1.05f, -1.55f) // as far as the spots, so a drag moves it as much as the hand
         private const val KEY = "user_api_key"
         const val GENERATION_TIMEOUT_MS = 30_000L
         private var instance: LociUi? = null

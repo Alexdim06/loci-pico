@@ -3,6 +3,7 @@ package loci.flow
 import loci.ai.FallbackKind
 import loci.model.Concept
 import loci.model.Room
+import loci.quiz.Landing
 
 /** What the user is looking at. Pure data, no platform types. */
 sealed interface Screen {
@@ -19,6 +20,11 @@ sealed interface Screen {
         val before: String? = null, // last score, when an old room is walked again from memory
     ) : Screen {
         val current: Concept get() = questions[index]
+    }
+    /** "Where was it?": the room is empty and the player puts the objects back one by one. No [current] = finished. */
+    data class Placing(val room: Room, val items: List<Concept>, val landings: List<Landing> = emptyList(), val shown: Boolean = false) : Screen {
+        val index: Int get() = if (shown) landings.size - 1 else landings.size
+        val current: Concept? get() = items.getOrNull(index)
     }
     data class Result(val room: Room, val score: Int, val total: Int, val missed: List<Concept>, val before: String? = null) : Screen
 }
@@ -44,6 +50,8 @@ sealed interface AppEvent {
     /** Walk a saved room again straight from the pick screen: no names, only the objects where they were left. */
     data class WalkAgain(val room: Room, val questions: List<Concept>, val before: String) : AppEvent
     data class Answer(val correct: Boolean) : AppEvent
+    data class StartPlacing(val items: List<Concept>) : AppEvent
+    data class Placed(val landing: Landing) : AppEvent
     data object RetryMissed : AppEvent
     data object Home : AppEvent
     data class KeySet(val present: Boolean) : AppEvent
@@ -58,6 +66,7 @@ fun reduce(state: AppState, event: AppEvent): AppState {
         AppEvent.Home -> if (s == Screen.Pick) state else go(Screen.Pick)
         AppEvent.Next -> when (s) {
             is Screen.Welcome -> go(if (s.step >= 2) Screen.Pick else Screen.Welcome(s.step + 1))
+            is Screen.Placing -> if (s.shown) go(s.copy(shown = false)) else state
             else -> state
         }
         AppEvent.Skip -> if (s is Screen.Welcome) go(Screen.Pick) else state
@@ -85,6 +94,10 @@ fun reduce(state: AppState, event: AppEvent): AppState {
             if (s.index + 1 < s.questions.size) go(s.copy(index = s.index + 1, correct = correct, missed = missed))
             else go(Screen.Result(s.room, correct, s.questions.size, missed, s.before))
         }
+        is AppEvent.StartPlacing ->
+            if (s is Screen.Result && event.items.isNotEmpty()) go(Screen.Placing(s.room, event.items)) else state
+        is AppEvent.Placed ->
+            if (s is Screen.Placing && !s.shown && s.current != null) go(s.copy(landings = s.landings + event.landing, shown = true)) else state
         AppEvent.RetryMissed ->
             if (s is Screen.Result && s.missed.isNotEmpty()) go(Screen.WalkTest(s.room, s.missed)) else state
     }

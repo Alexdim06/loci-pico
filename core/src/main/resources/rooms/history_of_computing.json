@@ -20,8 +20,8 @@
       "mnemonic": "A steam-puffing brass machine eating punched cards like crackers.",
       "marker": "cylinder",
       "group": 0,
-      "question": "Who designed the Analytical Engine?",
-      "answer": "Charles Babbage"
+      "question": "Which general-purpose machine did Charles Babbage design in the 1830s?",
+      "answer": "Analytical Engine"
     },
     {
       "id": "ada",
@@ -40,8 +40,8 @@
       "mnemonic": "An infinite paper tape unrolling from the ceiling, read by a tiny head.",
       "marker": "key",
       "group": 1,
-      "question": "What theoretical model of computation did Turing describe in 1936?",
-      "answer": "Turing machine"
+      "question": "Who described an abstract computing machine in 1936?",
+      "answer": "Alan Turing"
     },
     {
       "id": "eniac",
@@ -50,8 +50,8 @@
       "mnemonic": "A room-sized wall of 18,000 glowing light bulbs humming loudly.",
       "marker": "pyramid",
       "group": 1,
-      "question": "How many vacuum tubes did ENIAC use?",
-      "answer": "18,000"
+      "question": "Which 1940s electronic computer used about 18,000 vacuum tubes?",
+      "answer": "ENIAC"
     },
     {
       "id": "transistor",
@@ -60,8 +60,8 @@
       "mnemonic": "A grain of rice flipping a light switch and knocking over a vacuum tube.",
       "marker": "star",
       "group": 1,
-      "question": "In what year was the transistor invented?",
-      "answer": "1947"
+      "question": "What was invented at Bell Labs in 1947 and replaced vacuum tubes?",
+      "answer": "Transistor"
     },
     {
       "id": "microprocessor",
@@ -80,8 +80,8 @@
       "mnemonic": "Glowing spider-web threads linking floating pages across the room.",
       "marker": "sphere",
       "group": 2,
-      "question": "Who invented the World Wide Web?",
-      "answer": "Tim Berners-Lee"
+      "question": "What did Tim Berners-Lee invent in 1989?",
+      "answer": "World Wide Web"
     },
     {
       "id": "smartphone",
@@ -90,8 +90,8 @@
       "mnemonic": "A phone rising from your pocket and swallowing all the machines before it.",
       "marker": "cube",
       "group": 2,
-      "question": "In what year did the first mass-market multi-touch phone arrive?",
-      "answer": "2007"
+      "question": "Which era began with the first mass-market multi-touch phone in 2007?",
+      "answer": "Smartphone era"
     }
   ],
   "links": [

@@ -42,13 +42,14 @@ fun HomeStage() {
                 targetedToEntity = TargetEntity.any { it.getName().startsWith(MARKER_ID) },
             ) { v ->
                 val name = v.targetEntity?.getName() ?: return@detectSpatialDragGesture
-                if (ui.app.screen !is Screen.Exploring) return@detectSpatialDragGesture
+                val placing = (ui.app.screen as? Screen.Placing)?.takeIf { !it.shown }
+                if (ui.app.screen !is Screen.Exploring && placing == null) return@detectSpatialDragGesture
                 fun m(px: Float) = with(density) { conv.dpToLength(px.toDp(), LengthUnit.Meters) }
                 val d = v.dragAmount
                 val now = System.currentTimeMillis()
                 if (now - lastDrag > 700) Sfx.play(Sfx.Kind.GRAB)
                 lastDrag = now
-                ui.move(name.removePrefix(MARKER_ID), m(d.x), -m(d.y), m(d.z))
+                if (placing != null) ui.hold(m(d.x), -m(d.y), m(d.z)) else ui.move(name.removePrefix(MARKER_ID), m(d.x), -m(d.y), m(d.z))
             }
         },
         attachments = {
@@ -67,10 +68,13 @@ fun HomeStage() {
 @Composable
 private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val s = ui.app.screen
-    val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; else -> null }
+    val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; is Screen.Placing -> s.room; else -> null }
     val c = room?.concepts?.getOrNull(i)
     val test = s as? Screen.WalkTest
     // Walk test: only the object stays in its place. Its name would give the answer away.
-    if (c == null || (test != null && test.current.id != c.id)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
-    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = loci.model.Props.file(room, c) in models)
+    val hidden = s is Screen.Placing && !(s.shown && s.current?.id == c?.id)
+    if (c == null || hidden || (test != null && test.current.id != c.id)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
+    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = loci.model.Props.file(room, c) in models, open = ui.openId == c.id) {
+        if (s is Screen.Exploring) ui.openId = if (ui.openId == c.id) null else c.id
+    }
 }

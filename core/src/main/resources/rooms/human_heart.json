@@ -20,8 +20,8 @@
       "mnemonic": "A tricycle parked in a doorway, its three wheels flapping open like doors.",
       "marker": "torus",
       "group": 0,
-      "question": "How many flaps (cusps) does the tricuspid valve have?",
-      "answer": "Three"
+      "question": "Which valve has three flaps?",
+      "answer": "Tricuspid valve"
     },
     {
       "id": "right_ventricle",
@@ -30,8 +30,8 @@
       "mnemonic": "A dark-red water cannon firing straight up at two giant balloons (the lungs).",
       "marker": "cylinder",
       "group": 1,
-      "question": "Where does the right ventricle pump blood?",
-      "answer": "Lungs"
+      "question": "Which chamber pumps blood to the lungs?",
+      "answer": "Right ventricle"
     },
     {
       "id": "lungs",
@@ -40,8 +40,8 @@
       "mnemonic": "Dark-red paint dipped into a bubbling fountain comes out bright red.",
       "marker": "sphere",
       "group": 2,
-      "question": "What gas does blood pick up in the lungs?",
-      "answer": "Oxygen"
+      "question": "Which loop takes blood to the lungs and back?",
+      "answer": "Pulmonary circuit"
     },
     {
       "id": "left_atrium",
@@ -60,8 +60,8 @@
       "mnemonic": "A bishop's two-pointed mitre hat acting as a swinging door.",
       "marker": "pyramid",
       "group": 1,
-      "question": "What is the other name of the mitral valve?",
-      "answer": "Bicuspid valve"
+      "question": "Which valve is also called the bicuspid valve?",
+      "answer": "Mitral valve"
     },
     {
       "id": "left_ventricle",

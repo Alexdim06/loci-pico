@@ -30,7 +30,7 @@ object Persist {
         fun ids(key: String, cs: List<Concept>) = put(key, JsonArray(cs.map { JsonPrimitive(it.id) }))
         when (val s = app.screen) {
             is Screen.Welcome -> { put("screen", "welcome"); put("step", s.step) }
-            is Screen.Pick, is Screen.Generating -> put("screen", "pick")
+            is Screen.Pick, is Screen.Generating, is Screen.Placing -> put("screen", "pick")
             is Screen.Exploring -> { put("screen", "explore"); room(s.room); put("moved", s.movedCount) }
             is Screen.WalkTest -> {
                 put("screen", "walk"); room(s.room); ids("questions", s.questions); ids("missed", s.missed)

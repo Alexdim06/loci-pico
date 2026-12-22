@@ -70,8 +70,8 @@
       "mnemonic": "A cloud of icy fog pouring from a smoking cauldron.",
       "marker": "torus",
       "group": 1,
-      "question": "What percentage of Earth's air is nitrogen?",
-      "answer": "78%"
+      "question": "Which gas makes up about 78% of Earth's air?",
+      "answer": "Nitrogen"
     },
     {
       "id": "oxygen",

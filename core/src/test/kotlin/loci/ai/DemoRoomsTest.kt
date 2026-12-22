@@ -18,6 +18,16 @@ class DemoRoomsTest {
         }
     }
 
+    /** The test shows only the object, so a question that names the idea gives the answer away. */
+    @Test fun noQuestionNamesItsIdeaAndEveryAnswerDoes() {
+        fun plain(s: String) = s.lowercase().substringBefore(" (").filter { it.isLetterOrDigit() }
+        for (r in DemoRooms.all) for (c in r.concepts) {
+            assertTrue(plain(c.title) !in plain(c.question), c.question)
+            assertTrue(plain(c.answer) !in plain(c.question), c.question)
+            assertTrue(plain(c.answer) in plain(c.title) || c.id in setOf("sa_node", "equation"), "${c.title}: ${c.answer}")
+        }
+    }
+
     @Test fun closestDemoMatchesKeywords() {
         assertEquals("human_heart", DemoRooms.closestDemo("How does the heart pump blood?").id)
         assertEquals("photosynthesis", DemoRooms.closestDemo("photosynthesis in plants").id)

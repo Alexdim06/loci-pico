@@ -4,6 +4,7 @@ import loci.ai.FallbackKind
 import loci.flow.AppEvent.*
 import loci.model.Concept
 import loci.model.Room
+import loci.quiz.Landing
 import kotlin.test.*
 
 class AppFlowTest {
@@ -27,6 +28,20 @@ class AppFlowTest {
         val exploring = run(Skip, PickDemo(room))
         assertEquals(exploring, reduce(exploring, again))
         assertEquals(Screen.Pick, run(Skip, WalkAgain(room, emptyList(), "x")).screen)
+    }
+
+    @Test fun objectsArePutBackOneByOneAfterTheTest() {
+        val result = run(Skip, PickDemo(room), StartTest(room.concepts.take(1)), Answer(true))
+        val first = reduce(result, StartPlacing(room.concepts.take(2)))
+        assertEquals("a", assertIs<Screen.Placing>(first.screen).current?.id)
+        assertEquals(first, reduce(first, Next)) // nothing placed yet
+        val shown = reduce(first, Placed(Landing(12, true)))
+        assertEquals("a", assertIs<Screen.Placing>(shown.screen).current?.id)
+        assertEquals(shown, reduce(shown, Placed(Landing(1, true)))) // a double press counts once
+        val end = assertIs<Screen.Placing>(run(Next, Placed(Landing(40, false)), Next, from = shown).screen)
+        assertNull(end.current)
+        assertEquals("1 / 2 back in place", Strings.placedTitle(end.landings))
+        assertEquals("On average 26 cm from the real spot.", Strings.placedMessage(end.landings))
     }
 
     @Test fun movedCountTracksPanels() {

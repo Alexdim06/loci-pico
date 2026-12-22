@@ -4,12 +4,12 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-76%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-79%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
 
-Loci is a memory-palace app for PICO headsets. Choose a topic and a set of odd little 3D objects stands around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears and the objects stay where you put them. In the Human Heart room a beating heart stands beside you, and the part in question lights up.
+Loci is a memory-palace app for PICO headsets. Choose a topic and a set of odd little 3D objects stands around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears and the objects stay where you put them. Last comes **Where was it?** The room empties, you get one object back at a time and put it where you remember it, and Loci shows how many centimetres you were off. In the Human Heart room a beating heart stands beside you, and the part in question lights up.
 
 **Then come back tomorrow.** Loci keeps the room exactly as you left it. One button puts every object back in its place, without names, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now.
 
@@ -17,12 +17,14 @@ Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emula
 
 ## Try it (no account, no key, no internet)
 
-Six ready-made rooms ship inside the APK, with 54 objects in total: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work. A room you generate for your own topic uses simple 3D markers instead.
+Six ready-made rooms ship inside the APK, with 54 objects in total: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work. A room you generate for your own topic is furnished with the same objects.
 
 <p align="center"><img src="docs/objects.jpg" alt="All 54 memory objects and the heart" width="720"></p>
 
-1. Download `loci-1.1.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
-2. Install it in the PICO emulator, or on a device: `pico-cli app install loci-1.1.apk`.
+<p align="center"><img src="docs/img/where.png" alt="Where was it: the traveller put back 11 cm from its real spot in an empty room" width="560"></p>
+
+1. Download `loci-1.2.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
+2. Install it in the PICO emulator, or on a device: `pico-cli app install loci-1.2.apk`.
 3. Launch **Loci**, step through the three onboarding cards, choose a room.
 
 Judging? [JUDGES.md](JUDGES.md) is a three-minute path with the proof for each claim.
@@ -54,7 +56,7 @@ flowchart LR
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 76 unit tests.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 79 unit tests.
 - `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
@@ -80,7 +82,7 @@ These studies support the method, not Loci itself. Loci has been tested only by 
 
 ## Quality
 
-- 89 passing unit tests: 76 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
+- 92 passing unit tests: 79 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.
