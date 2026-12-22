@@ -4,6 +4,13 @@ import loci.layout.Vec3
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Size factor of a beating heart at [t] seconds: a strong beat and a softer echo, 70 times a minute. */
+fun beat(t: Double): Float {
+    val p = t * 70 / 60 % 1.0
+    fun bump(at: Double, h: Double) = h * kotlin.math.exp(-((p - at) * (p - at)) / 0.0032)
+    return (1 + bump(0.15, 0.07) + bump(0.40, 0.035)).toFloat()
+}
+
 /** Point [off] in a panel's local frame -> room frame (panel at [p], rotated [yawDeg] about +Y). */
 fun localToRoom(p: Vec3, yawDeg: Float, off: Vec3): Vec3 {
     val a = Math.toRadians(yawDeg.toDouble())

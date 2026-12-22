@@ -22,6 +22,11 @@ const val MAX_LINKS = 16
 const val DOTS = 10
 const val MARKER_ID = "loci-marker-"
 private val MARKER_OFF = Vec3(0.29f, 0.19f, 0.09f) // top-right corner of the panel, in front of it
+private val OBJECT_OFF = Vec3(0.21f, 0.34f, 0.06f) // 3D memory objects are bigger, so they stand on the panel's top edge
+private val TEST_OFF = Vec3(0f, 0.22f, 0.06f)      // walk test: the object alone in its place
+private val ASKED_OFF = Vec3(0f, 0.40f, 0.02f)     // the object being asked about, raised so its label stays readable
+private const val OBJECT_SIZE = 0.26f
+private const val HEART_SIZE = 0.36f
 
 private fun TransformComponent.set(p: Vec3, yaw: Float = 0f, scale: Float = 1f) {
     setPosition(Vector3(p.x, p.y, p.z)); setEulerAngles(EulerAngles(0f, yaw, 0f)); setScaleVector(Vector3(scale, scale, scale))
@@ -34,11 +39,11 @@ private fun colorOf(c: androidx.compose.ui.graphics.Color) = unlit(c.red, c.gree
 private fun part(mesh: MeshResource, c: androidx.compose.ui.graphics.Color, at: Vec3 = Vec3(0f, 0f, 0f), roll: Float = 0f) =
     ModelEntity(mesh, colorOf(c)).also { it.tf().setPosition(Vector3(at.x, at.y, at.z)); it.tf().setEulerAngles(EulerAngles(0f, 0f, roll)) }
 
-/** Marker shape keys from core's Markers.ALL, built from primitives only. */
-fun buildMarker(shape: String, color: androidx.compose.ui.graphics.Color, id: String): Entity {
+/** The concept's 3D memory object, or for rooms without models a marker shape from core's Markers.ALL. */
+fun buildMarker(shape: String, color: androidx.compose.ui.graphics.Color, id: String, model: Entity? = null): Entity {
     val root = Entity()
     val s = 0.10f
-    when (shape) {
+    if (model != null) root.addChild(model.also { it.tf().set(Vec3(0f, 0f, 0f), 0f, OBJECT_SIZE) }) else when (shape) {
         "cube" -> root.addChild(part(MeshResource.createBox(Vector3(s, s, s), 0.01f), color))
         "sphere" -> root.addChild(part(MeshResource.createSphere(s / 2), color))
         "pyramid" -> root.addChild(part(MeshResource.createCone(s, s / 2), color))
@@ -57,17 +62,21 @@ fun buildMarker(shape: String, color: androidx.compose.ui.graphics.Color, id: St
     }
     root.setName(MARKER_ID + id)
     root.components.set(InteractableComponent())
-    root.components.set(CollisionComponent(collisionShape = listOf(ShapeResource.createSphere(0.09f)), physicsMaterial = PhysicsMaterialResource()))
+    root.components.set(CollisionComponent(collisionShape = listOf(ShapeResource.createSphere(if (model != null) OBJECT_SIZE / 2 else 0.09f)), physicsMaterial = PhysicsMaterialResource()))
     return root
 }
 
 /** Owns every 3D entity; [sync] makes them match the UI state. Called from SpatialView.update on the main thread. */
-class Scene(private val ui: LociUi) {
+class Scene(private val ui: LociUi, private val models: Models) {
     val root = Entity()
     val main = Entity()
     val holders = List(MAX_SLOTS) { Entity() }
     private val markers = arrayOfNulls<Entity>(MAX_SLOTS)
     private val dots = List(MAX_LINKS * DOTS) { ModelEntity(MeshResource.createSphere(0.008f), unlit(1f, 0.93f, 0.8f, 0.85f)) }
+    private val heart = Entity()
+    private val glows = HashMap<String, Glow>()
+    private var spinning: Entity? = null
+    private val objects = HashSet<Entity>()
     private var builtRoom: Room? = null
     private var placements: List<Placement> = emptyList()
     private var scales: List<Float> = emptyList()
@@ -84,17 +93,41 @@ class Scene(private val ui: LociUi) {
         root.addChild(main)
         holders.forEach { root.addChild(it) }
         dots.forEach { root.addChild(it); it.enabled = false }
+        root.addChild(heart)
+        heart.enabled = false
+    }
+
+    /** Called once the models are in memory: assembles the heart and swaps the plain markers for the objects. */
+    fun modelsReady() {
+        for (p in HEART_PARTS) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Glow(it) }
+        if (builtRoom != null) rebuild(builtRoom)
+        sync()
+    }
+
+    /** Every frame: the heart beats at about 70 a minute and the object being asked about turns slowly. */
+    fun tick(seconds: Double) {
+        if (heart.enabled) {
+            val size = HEART_SIZE * beat(seconds)
+            heart.tf().setScaleVector(Vector3(size, size, size))
+        }
+        spinning?.tf()?.setEulerAngles(EulerAngles(0f, (35 * kotlin.math.sin(seconds * 1.2)).toFloat(), 0f))
     }
 
     private fun rebuild(room: Room?) {
-        markers.forEachIndexed { i, m -> m?.let { holders[i].removeChild(it); it.destroy(true) }; markers[i] = null }
+        markers.forEachIndexed { i, m -> m?.let {
+            holders[i].removeChild(it)
+            it.getChildren().forEach { c -> if (c in objects) it.removeChild(c) } // models are loaded once and reused
+            it.destroy(true)
+        }; markers[i] = null }
+        objects.clear()
         builtRoom = room
         val fit = room?.let { fitToView(ui.placements(it)) }
         placements = fit?.placements ?: emptyList()
         scales = fit?.scales ?: emptyList()
         room?.concepts?.forEachIndexed { i, c ->
             if (i >= MAX_SLOTS) return@forEachIndexed
-            markers[i] = buildMarker(c.marker, Pal.group(c.group), c.id).also {
+            val model = models["${room.id}_${c.id}"]?.also { objects += it }
+            markers[i] = buildMarker(c.marker, Pal.group(c.group), c.id, model).also {
                 holders[i].addChild(it); it.tf().set(MARKER_OFF)
             }
         }
@@ -105,7 +138,12 @@ class Scene(private val ui: LociUi) {
         val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; else -> null }
         if (room !== builtRoom) rebuild(room)
         val offsets = ui.offsets
+        val testing = s is Screen.WalkTest
         val currentId = (s as? Screen.WalkTest)?.current?.id
+        spinning = null
+        heart.enabled = room?.id == "human_heart" && glows.isNotEmpty()
+        heart.tf().setPosition(Vector3(-0.53f, 2.0f, -1.24f))
+        glows.forEach { (id, g) -> g.set(id == currentId) }
         val world = HashMap<String, Vec3>()
         val boxes = ArrayList<Triple<Vec3, Float, Float>>() // panel centre, yaw, scale, for keeping dots off text
         holders.forEachIndexed { i, h ->
@@ -117,9 +155,12 @@ class Scene(private val ui: LociUi) {
             val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
             val pos = Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
             h.tf().set(pos, p.yawDeg, scale)
-            markers[i]?.tf()?.set(MARKER_OFF, 0f, if (c.id == currentId) 1.9f else 1f)
+            val model = models["${room.id}_${c.id}"]
+            val off = if (c.id == currentId) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
+            markers[i]?.tf()?.set(off, 0f, if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f)
+            if (c.id == currentId) spinning = markers[i]
             boxes += Triple(pos, p.yawDeg, scale)
-            world[c.id] = localToRoom(pos, p.yawDeg, Vec3(MARKER_OFF.x * scale, MARKER_OFF.y * scale, MARKER_OFF.z * scale))
+            world[c.id] = localToRoom(pos, p.yawDeg, Vec3(off.x * scale, off.y * scale, off.z * scale))
         }
         var d = 0
         if (room != null && s is Screen.Exploring) {
@@ -131,8 +172,8 @@ class Scene(private val ui: LociUi) {
         }
         for (i in d until dots.size) dots[i].enabled = false
         // Big screens sit straight ahead. During exploring/test the control/question panel has a fixed spot above the
-        // fitted panel block (elevation ~+18 deg, 1.4 m away), so it never covers a concept panel.
+        // fitted panel block (elevation ~+22 deg, 1.4 m away), so it never covers a concept panel.
         val hud = s is Screen.Exploring || s is Screen.WalkTest
-        main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.31f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) 0.5f else 1f)
+        main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.40f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) 0.5f else 1f)
     }
 }

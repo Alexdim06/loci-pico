@@ -59,7 +59,7 @@ object Strings {
 
     // Walk test
     fun questionProgress(index: Int, total: Int) = "Spot ${index + 1} of $total"
-    const val TURN_TO_SPOT = "Turn to the glowing marker."
+    const val TURN_TO_SPOT = "Think of the object. What does it stand for?"
 
     // Result by score band
     fun resultTitle(score: Int, total: Int) = "$score / $total remembered"

@@ -95,25 +95,22 @@ fun Glass(widthMm: Int, rim: Color = Pal.Amber, content: @Composable () -> Unit)
     ) { content() }
 }
 
-/** Panel that floats at the concept's placement. During the walk test only the title shows. */
+/** Panel that floats at the concept's placement. When [asked] in the walk test its text waits for the reveal;
+ * without a 3D object the mnemonic is the cue. */
 @Composable
-fun ConceptPanel(c: Concept, hideDetail: Boolean, current: Boolean) {
+fun ConceptPanel(c: Concept, asked: Boolean, revealed: Boolean, hasObject: Boolean) {
     val mm = rememberMm()
-    val rim = if (current) Color.White else Pal.group(c.group)
+    val rim = if (asked) Color.White else Pal.group(c.group)
     val shape = RoundedCornerShape(mm * 30)
     Column(
         Modifier.width(mm * 700).background(Pal.Glass, shape)
-            .border(BorderStroke(mm * if (current) 10 else 3, rim.copy(alpha = if (current) 1f else 0.6f)), shape)
+            .border(BorderStroke(mm * if (asked) 10 else 3, rim.copy(alpha = if (asked) 1f else 0.6f)), shape)
             .padding(mm * 24),
         verticalArrangement = Arrangement.spacedBy(mm * 8),
     ) {
-        Label(c.title, 54, Pal.Text, FontWeight.SemiBold, maxLines = 2)
-        if (hideDetail) {
-            Label(if (current) "?" else "…", 36, Pal.Dim)
-        } else {
-            Label(c.summary, 38, Pal.Text, maxLines = 3)
-            Label(c.mnemonic, 36, Pal.Amber, italic = true, maxLines = 1)
-        }
+        Label(if (asked && !revealed) (if (hasObject) "?" else c.mnemonic) else c.title, 54, Pal.Text, FontWeight.SemiBold, maxLines = 3)
+        if (!asked) Label(c.summary, 38, Pal.Text, maxLines = 3)
+        if (!asked || revealed) Label(c.mnemonic, 36, Pal.Amber, italic = true, maxLines = 2)
     }
 }
 
@@ -141,7 +138,7 @@ fun MainPanel(ui: LociUi) {
         is Screen.Exploring -> Glass(1000) {
             st.notice?.let { Label(it, 34, Pal.Amber) }
             Label(s.room.title, 40, Pal.Amber, FontWeight.SemiBold)
-            Label(if (s.movedCount == 0) "Look around. Drag the glowing shape on a panel to move it." else Strings.MOVED_HINT, 38, Pal.Text)
+            Label(if (s.movedCount == 0) "Each object stands for one idea. Drag it to a spot you will remember." else Strings.MOVED_HINT, 38, Pal.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(Strings.START_TEST) { ui.startTest() }
                 Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
@@ -152,7 +149,10 @@ fun MainPanel(ui: LociUi) {
             Label(Strings.TURN_TO_SPOT, 38, Pal.Dim)
             Label(s.current.question, 60, Pal.Text, FontWeight.SemiBold)
             if (!ui.revealed) {
-                Btn(Strings.SHOW_ANSWER) { ui.revealed = true }
+                Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                    Btn(Strings.SHOW_ANSWER) { ui.revealed = true }
+                    Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
+                }
             } else {
                 Label(s.current.answer, 46, Pal.Amber, FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {

@@ -7,7 +7,9 @@
 ![Tests](https://img.shields.io/badge/core%20tests-68%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-Loci is a memory-palace app for PICO headsets. Pick a topic and its concepts float around you as panels with 3D markers, linked to related ideas. Look around, grab a marker to move its panel somewhere memorable, then take a **walk-through quiz** that visits the concepts in the order of a physical route.
+**The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
+
+Loci is a memory-palace app for PICO headsets. In the Human Heart room, nine 3D objects stand around you, one for each idea, beside a beating heart. Drag each object to a spot you will remember. Then walk the test: the text disappears, the objects stay where you put them, and the part of the heart in question lights up. Any other topic opens as a room of floating panels with simple 3D markers.
 
 Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emulator.
 
@@ -38,7 +40,7 @@ flowchart LR
 ```
 
 - `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 68 unit tests.
-- `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, primitive 3D markers, drag gestures, synthesized sound effects.
+- `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
 
@@ -56,7 +58,8 @@ Install and launch with `pico-cli app install` / `pico-cli app launch` (set `PIC
 
 ## Quality
 
-- Core: 68 passing unit tests; app: unit tests for the geometry and layout fit.
+- 79 passing unit tests: 68 for the core, 11 for the app (geometry, layout fit, saved state, heart models).
+- All 18 models are our own. [`tools/make_models.py`](tools/make_models.py) builds them from scratch in Blender, about 3 MB in total. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.
 
 ## Tech

@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +28,10 @@ fun HomeStage() {
     val density = LocalDensity.current
     val conv = LocalPhysicalLengthConverter.current
     val ui = LociUi.get(context)
-    val scene = remember { Scene(ui) }
+    val models = remember { Models(context) }
+    val scene = remember { Scene(ui, models) }
+    LaunchedEffect(Unit) { models.load(); scene.modelsReady() }
+    LaunchedEffect(Unit) { while (true) withFrameNanos { scene.tick(it / 1e9) } }
     var lastDrag = 0L
 
     SpatialView(
@@ -47,7 +52,7 @@ fun HomeStage() {
         },
         attachments = {
             AttachmentPanel(MAIN_ID) { MainPanel(ui) }
-            for (i in 0 until MAX_SLOTS) AttachmentPanel("c$i") { ConceptSlot(ui, i) }
+            for (i in 0 until MAX_SLOTS) AttachmentPanel("c$i") { ConceptSlot(ui, models, i) }
         },
         update = { _, _ -> scene.sync() },
     ) { content, attachments ->
@@ -59,10 +64,12 @@ fun HomeStage() {
 }
 
 @Composable
-private fun ConceptSlot(ui: LociUi, i: Int) {
+private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val s = ui.app.screen
     val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; else -> null }
     val c = room?.concepts?.getOrNull(i)
-    if (c == null) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
-    ConceptPanel(c, hideDetail = s is Screen.WalkTest, current = (s as? Screen.WalkTest)?.current?.id == c.id)
+    val test = s as? Screen.WalkTest
+    // Walk test: only the object stays in its place. Its name would give the answer away.
+    if (c == null || (test != null && test.current.id != c.id)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
+    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = "${room.id}_${c.id}" in models)
 }

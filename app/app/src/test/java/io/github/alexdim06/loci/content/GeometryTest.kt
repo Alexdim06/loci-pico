@@ -3,6 +3,7 @@ package io.github.alexdim06.loci.content
 import loci.layout.Vec3
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GeometryTest {
     @Test fun dotsAreEvenlySpacedBetweenEndpoints() {
@@ -52,6 +53,21 @@ class NudgeTest {
             val off = nudgeFree(ps, fit.scales, mapOf(a.conceptId to onto), a.conceptId)
             val moved = ps.mapIndexed { i, p -> if (i == 0) loci.layout.Placement(p.conceptId, Vec3(p.position.x + off.x, p.position.y + off.y, p.position.z + off.z), p.yawDeg) else p }
             assert(!overlaps(moved, fit.scales)) { "${room.id}: still overlapping after nudge" }
+        }
+    }
+
+    @Test fun heartBeatsOncePerCycleAndStaysSmall() {
+        val period = 60.0 / 70
+        val v = (0..200).map { beat(it * period / 200) }
+        assertTrue(v.all { it in 1f..1.08f }); assertTrue(v.max() > 1.06f)
+        assertTrue(kotlin.math.abs(beat(0.1) - beat(0.1 + period)) < 1e-3)
+    }
+
+    @Test fun everyHeartConceptHasItsObjectAndHeartPart() {
+        val room = loci.ai.DemoRooms.all.first { it.id == "human_heart" }
+        val files = java.io.File("src/main/assets/models").list()!!.toSet()
+        for (c in room.concepts) {
+            assertTrue("human_heart_${c.id}.glb" in files, c.id); assertTrue("heart_${c.id}.glb" in files && c.id in HEART_PARTS, c.id)
         }
     }
 }
