@@ -16,6 +16,7 @@ import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import loci.ai.DemoRooms
 import loci.flow.Screen
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Vector3
@@ -30,7 +31,7 @@ fun HomeStage() {
     val ui = LociUi.get(context)
     val models = remember { Models(context) }
     val scene = remember { Scene(ui, models) }
-    LaunchedEffect(Unit) { models.load(); scene.modelsReady() }
+    LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id }) { models.load(group); scene.modelsReady() } }
     LaunchedEffect(Unit) { while (true) withFrameNanos { scene.tick(it / 1e9) } }
     var lastDrag = 0L
 

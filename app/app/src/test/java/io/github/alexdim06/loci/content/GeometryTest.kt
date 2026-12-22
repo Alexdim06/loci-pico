@@ -63,11 +63,11 @@ class NudgeTest {
         assertTrue(kotlin.math.abs(beat(0.1) - beat(0.1 + period)) < 1e-3)
     }
 
-    @Test fun everyHeartConceptHasItsObjectAndHeartPart() {
-        val room = loci.ai.DemoRooms.all.first { it.id == "human_heart" }
-        val files = java.io.File("src/main/assets/models").list()!!.toSet()
-        for (c in room.concepts) {
-            assertTrue("human_heart_${c.id}.glb" in files, c.id); assertTrue("heart_${c.id}.glb" in files && c.id in HEART_PARTS, c.id)
+    @Test fun everyConceptHasItsObjectAndEveryHeartIdeaItsPart() {
+        val files = java.io.File("src/main/assets/models").listFiles()!!.associate { it.name to it.length() }
+        for (room in loci.ai.DemoRooms.all) for (c in room.concepts) {
+            assertTrue((files["${room.id}_${c.id}.glb"] ?: 0) in 1..900_000, "${room.id}_${c.id}")
+            if (room.id == "human_heart") assertTrue("heart_${c.id}.glb" in files && c.id in HEART_PARTS, c.id)
         }
     }
 }

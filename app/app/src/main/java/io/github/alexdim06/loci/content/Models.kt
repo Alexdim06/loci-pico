@@ -18,7 +18,7 @@ class Models(context: Context) {
     operator fun get(name: String): Entity? = loaded[name]
 
     /** A model that fails to load is skipped: the scene then keeps the plain marker shape. */
-    suspend fun load() = names.forEach { n ->
+    suspend fun load(group: String) = names.filter { it.startsWith("${group}_") && it !in loaded }.forEach { n ->
         runCatching { Entity.loadSuspend("asset://models/$n.glb") }
             .onSuccess { loaded[n] = it }.onFailure { android.util.Log.w("Loci", "model $n", it) }
     }

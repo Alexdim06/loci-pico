@@ -97,9 +97,9 @@ class Scene(private val ui: LociUi, private val models: Models) {
         heart.enabled = false
     }
 
-    /** Called once the models are in memory: assembles the heart and swaps the plain markers for the objects. */
+    /** Called after each group of models is in memory: assembles the heart and swaps the plain markers for the objects. */
     fun modelsReady() {
-        for (p in HEART_PARTS) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Glow(it) }
+        for (p in HEART_PARTS) if (p !in glows) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Glow(it) }
         if (builtRoom != null) rebuild(builtRoom)
         sync()
     }

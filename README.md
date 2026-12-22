@@ -9,13 +9,15 @@
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
 
-Loci is a memory-palace app for PICO headsets. In the Human Heart room, nine 3D objects stand around you, one for each idea, beside a beating heart. Drag each object to a spot you will remember. Then walk the test: the text disappears, the objects stay where you put them, and the part of the heart in question lights up. Any other topic opens as a room of floating panels with simple 3D markers.
+Loci is a memory-palace app for PICO headsets. Choose a topic and a set of odd little 3D objects stands around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears and the objects stay where you put them. In the Human Heart room a beating heart stands beside you, and the part in question lights up.
 
 Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emulator.
 
 ## Try it (no account, no key, no internet)
 
-Six ready-made rooms ship inside the APK: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work.
+Six ready-made rooms ship inside the APK, with 54 objects in total: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work. A room you generate for your own topic uses simple 3D markers instead.
+
+<p align="center"><img src="docs/objects.jpg" alt="All 54 memory objects and the heart" width="720"></p>
 
 1. Download `app-release.apk` (debug-signed, for testing) from the latest GitHub release (link added at release time).
 2. Install it in the PICO emulator, or on a device: `pico-cli app install app-release.apk`.
@@ -65,8 +67,9 @@ These studies support the method, not Loci itself. Loci has been tested only by 
 
 ## Quality
 
-- 79 passing unit tests: 68 for the core, 11 for the app (geometry, layout fit, saved state, heart models).
-- All 18 models are our own. [`tools/make_models.py`](tools/make_models.py) builds them from scratch in Blender, about 3 MB in total. The heart is simplified for learning and is not a medical model.
+- 79 passing unit tests: 68 for the core, 11 for the app (geometry, layout fit, saved state, a model for every idea).
+- All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
+- No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.
 
 ## Tech
