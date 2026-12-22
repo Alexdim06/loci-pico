@@ -44,7 +44,6 @@ class LociUi(private val context: Context) {
     var localNotice by mutableStateOf<String?>(null)
     var revealed by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
-    var provider by mutableStateOf<ProviderConfig>(Providers.GROQ)
     /** Per-concept drag offsets in metres (reset per room). */
     var offsets by mutableStateOf<Map<String, Vec3>>(emptyMap())
         private set
@@ -159,20 +158,21 @@ class LociUi(private val context: Context) {
             val r = runCatching { (generator ?: RoomGenerator(provider, key).also { generator = it }).generate(topic) }.getOrElse {
                 GenResult.Fallback(DemoRooms.closestDemo(topic), FallbackKind.OFFLINE, "unexpected error")
             }
-            val kind = (r as? GenResult.Fallback)?.kind
+            val kind = (r as? GenResult.Fallback)?.also { android.util.Log.w("Loci", it.reason) }?.kind
             main.post { if (timeout !== mine) return@post; main.removeCallbacks(mine); timeout = null; dispatch(AppEvent.GenerationDone(topic.trim(), r.room, kind)) }
         }
     }
 
     /** Debug builds only: a local test server can replace the provider URL. Release builds never read it. */
     private fun effectiveProvider(): ProviderConfig {
+        val provider = Providers.forKey(savedKey)
         val url = if (BuildConfig.DEBUG) prefs.getString("debug_base_url", null) else null
         return if (url.isNullOrBlank()) provider else provider.copy(baseUrl = url)
     }
 
     companion object {
         private const val KEY = "user_api_key"
-        const val GENERATION_TIMEOUT_MS = 20_000L
+        const val GENERATION_TIMEOUT_MS = 30_000L
         private var instance: LociUi? = null
         /** One UI state per process, so activity recreation (rotation, resume) keeps screen, room and moved panels. */
         fun get(context: Context): LociUi = instance ?: LociUi(context.applicationContext).also { instance = it }

@@ -20,10 +20,11 @@ data class Concept(
     val title: String,
     val summary: String,        // <= 240 chars, shown on the panel
     val mnemonic: String,       // the vivid image that anchors it in space
-    val marker: String,         // 3D marker shape key, see Markers
+    val marker: String = "sphere", // plain 3D shape when there is no object, see Markers
     val group: Int = 0,         // ring/level index; 0 = closest to the user
     val question: String,       // walk-test question
     val answer: String,         // short expected answer
+    val prop: String = "",      // object chosen by the AI, see Props
 )
 
 @Serializable

@@ -3,6 +3,7 @@ package loci.ai
 import kotlinx.serialization.json.JsonPrimitive
 import loci.model.Concept
 import loci.model.Link
+import loci.model.Props
 import loci.model.Room
 import loci.model.RoomJson
 import java.nio.file.Files
@@ -60,6 +61,32 @@ class RoomGeneratorTest {
     @Test fun unauthorized() { fallbackFor(401, FallbackKind.KEY); fallbackFor(403, FallbackKind.KEY) }
     @Test fun rateLimited() { assertTrue("429" in fallbackFor(429, FallbackKind.BUSY).reason) }
     @Test fun serverError() { fallbackFor(503, FallbackKind.BUSY) }
+    @Test fun retiredOrBusyModelUsesTheBackup() {
+        for (code in listOf(404, 503)) {
+            val asked = mutableListOf<String>()
+            val r = gen({ _, _, body -> asked += body; if (asked.size == 1) code to "{}" else 200 to reply(aiJson) }).generate("octopus")
+            assertIs<GenResult.Generated>(r)
+            assertTrue(Providers.GROQ.model in asked[0] && Providers.GROQ.backup!! in asked[1])
+        }
+    }
+    @Test fun aGarbledReplyIsAskedForOnceMore() {
+        var n = 0
+        assertIs<GenResult.Generated>(gen({ _, _, _ -> 200 to reply(if (++n == 1) "{\"id\": oops" else aiJson) }).generate("octopus"))
+        n = 0; assertIs<GenResult.Fallback>(gen({ _, _, _ -> n++; 200 to reply("no") }).generate("octopus")); assertEquals(2, n)
+    }
+
+    @Test fun eachObjectStandsOnceAndUnknownOnesBecomeShapes() {
+        val names = listOf("Llama", "llama", "dragon", "bishop’s\u202fhat", "")
+        val r = RoomGenerator.normalize(aiRoom.copy(concepts = names.mapIndexed { i, p -> concept(i).copy(prop = p, mnemonic = if (i == 4) "A Rocket falls." else "Image") }), "x")
+        assertEquals(listOf("llama", "", "", "bishop's hat", "rocket"), r.concepts.map { it.prop })
+        assertEquals("spanish_greetings_me_llamo", Props.file(r, r.concepts[0]))
+        assertEquals("ai_x_concept_1", Props.file(r.copy(id = "ai_x"), r.concepts[1]))
+    }
+
+    @Test fun theKeyTellsTheProvider() {
+        assertEquals(Providers.GROQ, Providers.forKey(" gsk_abc")); assertEquals(Providers.GEMINI, Providers.forKey("AIzaabc"))
+    }
+
     @Test fun garbage() { fallbackFor(200, FallbackKind.UNREADABLE, reply("I cannot help with that.")) }
     @Test fun garbageEnvelope() { fallbackFor(200, FallbackKind.UNREADABLE, "<html>oops</html>") }
     @Test fun invalidRoom() {
@@ -155,6 +182,6 @@ class RoomGeneratorTest {
         assertEquals("concept_1_2", n.concepts[1].id)
         assertEquals("sphere", n.concepts[1].marker)
         assertEquals(2, n.concepts[1].group)
-        assertEquals("octopus", n.id)
+        assertEquals("ai_octopus", n.id)
     }
 }

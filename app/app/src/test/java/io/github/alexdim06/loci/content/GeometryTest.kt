@@ -70,4 +70,10 @@ class NudgeTest {
             if (room.id == "human_heart") assertTrue("heart_${c.id}.glb" in files && c.id in HEART_PARTS, c.id)
         }
     }
+
+    @Test fun everyObjectTheAiCanChooseHasItsModel() {
+        val files = java.io.File("src/main/assets/models").list().orEmpty().toSet()
+        assertEquals(54, loci.model.Props.ALL.size)
+        loci.model.Props.ALL.values.forEach { assertTrue("$it.glb" in files, it) }
+    }
 }

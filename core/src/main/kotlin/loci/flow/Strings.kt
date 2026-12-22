@@ -34,7 +34,7 @@ object Strings {
     const val DEMO_SECTION = "Ready-made rooms (work offline)"
     const val LIVE_SECTION = "Build a room from any topic"
     const val TOPIC_HINT = "e.g. The French Revolution"
-    const val LIVE_DISABLED = "Add your own free Groq or Gemini key under “Use my own free key” to build rooms from any topic. Ready-made rooms always work."
+    const val LIVE_DISABLED = "Add your own free Groq or Gemini key to build a room from any topic. Ready-made rooms always work."
     const val USE_OWN_KEY = "Use my own free key"
     const val GENERATING = "Building your room…"
 

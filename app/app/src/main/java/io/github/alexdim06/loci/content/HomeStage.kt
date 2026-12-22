@@ -72,5 +72,5 @@ private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val test = s as? Screen.WalkTest
     // Walk test: only the object stays in its place. Its name would give the answer away.
     if (c == null || (test != null && test.current.id != c.id)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
-    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = "${room.id}_${c.id}" in models)
+    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = loci.model.Props.file(room, c) in models)
 }

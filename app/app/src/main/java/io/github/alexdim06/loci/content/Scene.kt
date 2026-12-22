@@ -15,6 +15,7 @@ import com.pico.spatial.core.math.Vector3
 import loci.flow.Screen
 import loci.layout.Placement
 import loci.layout.Vec3
+import loci.model.Props
 import loci.model.Room
 
 const val MAX_SLOTS = 12   // RoomValidator allows 3..12 concepts
@@ -100,7 +101,7 @@ class Scene(private val ui: LociUi, private val models: Models) {
     /** Called after each group of models is in memory: assembles the heart and swaps the plain markers for the objects. */
     fun modelsReady(group: String) {
         for (p in HEART_PARTS) if (p !in glows) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Glow(it) }
-        if (builtRoom?.id == group) rebuild(builtRoom) // other rooms are left alone, so a drag is not interrupted
+        if (builtRoom?.let { r -> r.concepts.any { Props.file(r, it).startsWith("${group}_") } } == true) rebuild(builtRoom) // other rooms are left alone, so a drag is not interrupted
         sync()
     }
 
@@ -126,7 +127,7 @@ class Scene(private val ui: LociUi, private val models: Models) {
         scales = fit?.scales ?: emptyList()
         room?.concepts?.forEachIndexed { i, c ->
             if (i >= MAX_SLOTS) return@forEachIndexed
-            val model = models["${room.id}_${c.id}"]?.also { objects += it }
+            val model = models[Props.file(room, c)]?.also { objects += it }
             markers[i] = buildMarker(c.marker, Pal.group(c.group), c.id, model).also {
                 holders[i].addChild(it); it.tf().set(MARKER_OFF)
             }
@@ -155,7 +156,7 @@ class Scene(private val ui: LociUi, private val models: Models) {
             val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
             val pos = Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
             h.tf().set(pos, p.yawDeg, scale)
-            val model = models["${room.id}_${c.id}"]
+            val model = models[Props.file(room, c)]
             val off = if (c.id == currentId) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
             markers[i]?.tf()?.set(off, 0f, if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f)
             if (c.id == currentId) spinning = markers[i]

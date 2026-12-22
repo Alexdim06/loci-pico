@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import loci.model.Markers
+import loci.model.Props
 import loci.model.Room
 import loci.model.RoomJson
 import loci.model.parseRoom
@@ -94,49 +95,63 @@ class RoomGenerator(
         val now = clock()
         lastCallAt?.let { if (now - it < minIntervalMs) return fallback(FallbackKind.BUSY, "Too many requests - wait ${(minIntervalMs - (now - it) + 999) / 1000}s (free-tier limit). Showing a demo room.") }
 
-        val (code, body) = try {
-            transport.post(provider.baseUrl, mapOf("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"), requestBody(topic))
-        } catch (e: Exception) {
-            return fallback(FallbackKind.OFFLINE, "Could not reach ${provider.name} (${e.javaClass.simpleName}). Showing a demo room.")
+        var reason = ""
+        repeat(2) { // models garble a reply now and then: ask once more before giving up
+            val (code, body) = try {
+                val ask = { model: String -> transport.post(provider.baseUrl, mapOf("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"), requestBody(topic, model)) }
+                val first = ask(provider.model)
+                // 404 = the model was retired, 503 = it is overloaded: both can work on the other model.
+                if (provider.backup != null && first.first in setOf(404, 503)) ask(provider.backup) else first
+            } catch (e: Exception) {
+                return fallback(FallbackKind.OFFLINE, "Could not reach ${provider.name} (${e.javaClass.simpleName}). Showing a demo room.")
+            }
+            if (code in 200..299 || code == 429) lastCallAt = now // only calls that consumed quota count
+            when {
+                code == 401 || code == 403 -> return fallback(FallbackKind.KEY, "${provider.name} rejected the API key (HTTP $code). Showing a demo room.")
+                code == 429 -> return fallback(FallbackKind.BUSY, "${provider.name} free-tier limit reached (HTTP 429). Try again later; showing a demo room.")
+                code >= 500 -> return fallback(FallbackKind.BUSY, "${provider.name} is unavailable (HTTP $code). Showing a demo room.")
+                code == 400 && "json_validate_failed" in body -> { reason = "The AI reply was not valid JSON. Showing a demo room."; return@repeat }
+                code !in 200..299 -> return fallback(FallbackKind.UNREADABLE, "${provider.name} returned HTTP $code. Showing a demo room.")
+            }
+            val room = try {
+                val content = Json.parseToJsonElement(body).jsonObject["choices"]!!.jsonArray[0]
+                    .jsonObject["message"]!!.jsonObject["content"]!!.jsonPrimitive.content
+                normalize(parseRoom(extractJson(content)), topic)
+            } catch (e: Exception) {
+                reason = "The AI reply was not a valid room JSON (${e.message?.lineSequence()?.first()?.take(160)}). Showing a demo room."
+                return@repeat
+            }
+            val errors = validateRoom(room)
+            if (errors.isEmpty()) { cache.put(key, room); return GenResult.Generated(room) }
+            reason = "The AI room failed checks (${errors.first()}). Showing a demo room."
         }
-        if (code in 200..299 || code == 429) lastCallAt = now // only calls that consumed quota count
-        when {
-            code == 401 || code == 403 -> return fallback(FallbackKind.KEY, "${provider.name} rejected the API key (HTTP $code). Showing a demo room.")
-            code == 429 -> return fallback(FallbackKind.BUSY, "${provider.name} free-tier limit reached (HTTP 429). Try again later; showing a demo room.")
-            code >= 500 -> return fallback(FallbackKind.BUSY, "${provider.name} is unavailable (HTTP $code). Showing a demo room.")
-            code !in 200..299 -> return fallback(FallbackKind.UNREADABLE, "${provider.name} returned HTTP $code. Showing a demo room.")
-        }
-        val room = try {
-            val content = Json.parseToJsonElement(body).jsonObject["choices"]!!.jsonArray[0]
-                .jsonObject["message"]!!.jsonObject["content"]!!.jsonPrimitive.content
-            normalize(parseRoom(extractJson(content)), topic)
-        } catch (e: Exception) {
-            return fallback(FallbackKind.UNREADABLE, "The AI reply was not a valid room JSON. Showing a demo room.")
-        }
-        val errors = validateRoom(room)
-        if (errors.isNotEmpty()) return fallback(FallbackKind.UNREADABLE, "The AI room failed checks (${errors.first()}). Showing a demo room.")
-        cache.put(key, room)
-        return GenResult.Generated(room)
+        return fallback(FallbackKind.UNREADABLE, reason)
     }
 
     private fun scrub(s: String) = if (apiKey.isNullOrBlank()) s else s.replace(apiKey, "***")
 
-    private fun requestBody(topic: String): String = buildJsonObject {
-        put("model", provider.model)
+    private fun requestBody(topic: String, model: String): String = buildJsonObject {
+        put("model", model)
         put("temperature", 0.7)
+        put("reasoning_effort", "low") // long reasoning used up the reply limit and cut the room off
+        put("response_format", buildJsonObject { put("type", "json_object") })
+        put("max_tokens", 4_000) // Groq's free plan counts this against 8000 tokens a minute
         put("messages", buildJsonArray {
-            add(buildJsonObject { put("role", "system"); put("content", SYSTEM_PROMPT) })
+            add(buildJsonObject { put("role", "system"); put("content", systemPrompt(topic)) })
             add(buildJsonObject { put("role", "user"); put("content", "Topic: $topic") })
         })
     }.toString()
 
     companion object {
-        val SYSTEM_PROMPT = """
+        // The list is shuffled by topic: models favour whatever stands first.
+        fun systemPrompt(topic: String) = """
             You build a memory palace (method of loci) for a learner. Reply with ONLY one JSON object, no prose, no code fences:
-            {"id":"snake_case","title":"...","topic":"...","concepts":[{"id":"snake_case","title":"...","summary":"<=240 chars, factual",
-            "mnemonic":"one vivid, concrete, slightly absurd visual image","marker":"one of ${Markers.ALL.joinToString("|")}",
+            {"id":"snake_case","title":"...","topic":"...","concepts":[{"id":"snake_case","title":"...","summary":"one factual sentence, at most 95 characters",
+            "prop":"one object from the list below, copied exactly","mnemonic":"THAT object acting out the idea, vivid and slightly absurd, at most 65 characters",
             "group":0,"question":"short quiz question","answer":"<=60 chars"}],"links":[{"from":"id","to":"id","label":"short relation"}]}
             Rules: 7-10 concepts, unique ids; group 0 = basics, 1 = core, 2 = advanced; links only between existing ids, no self-links; English; be accurate.
+            The objects are real 3D models standing in the learner's room. Pick the object whose look or action fits the idea best and use each object at most once.
+            Objects: ${Props.ALL.keys.shuffled(kotlin.random.Random(normalizeTopic(topic).hashCode())).joinToString("; ")}
         """.trimIndent()
 
         /** Strips ``` fences and any leading/trailing prose around the outermost JSON object. */
@@ -158,17 +173,19 @@ class RoomGenerator(
         fun normalize(room: Room, topic: String): Room {
             val used = HashSet<String>()
             val idMap = HashMap<String, String>()
+            val taken = HashSet<String>() // each 3D object exists once
             val concepts = room.concepts.map { c ->
                 var id = slug(c.id.ifBlank { c.title }); var n = 2
                 while (!used.add(id)) id = slug(c.id.ifBlank { c.title }) + "_" + n++
                 idMap.putIfAbsent(c.id, id)
-                c.copy(id = id, summary = clip(c.summary.trim(), 240), answer = clip(c.answer.trim(), 60), group = c.group.coerceIn(0, 2), marker = c.marker.lowercase().takeIf { it in Markers.ALL } ?: "sphere")
+                val prop = Props.find(c.prop, c.mnemonic)?.takeIf(taken::add) ?: ""
+                c.copy(id = id, prop = prop, summary = clip(c.summary.trim(), 240), answer = clip(c.answer.trim(), 60), group = c.group.coerceIn(0, 2), marker = c.marker.lowercase().takeIf { it in Markers.ALL } ?: "sphere")
             }
             val links = room.links.mapNotNull { l ->
                 val f = idMap[l.from]; val t = idMap[l.to]
                 if (f == null || t == null || f == t) null else l.copy(from = f, to = t)
             }
-            return room.copy(id = slug(room.id.ifBlank { topic }), topic = room.topic.ifBlank { topic }, concepts = concepts, links = links, source = "ai")
+            return room.copy(id = "ai_" + slug(room.id.ifBlank { topic }), topic = room.topic.ifBlank { topic }, concepts = concepts, links = links, source = "ai")
         }
     }
 }

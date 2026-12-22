@@ -37,7 +37,6 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import loci.quiz.pastScore
-import loci.ai.Providers
 import loci.flow.AppEvent
 import loci.flow.Screen
 import loci.flow.Strings
@@ -208,16 +207,11 @@ private fun SettingsBlock(ui: LociUi) {
     var key by remember { mutableStateOf(ui.savedKey) }
     var topic by remember { mutableStateOf("") }
     if (!ui.app.hasKey) Label(Strings.LIVE_DISABLED, 32, Pal.Dim, maxLines = 3)
-    Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
-        Providers.ALL.forEach { p ->
-            Btn(p.name, filled = ui.provider == p) { ui.provider = p; ui.saveKey(ui.savedKey) }
-        }
-        Btn("Close", filled = false) { ui.settingsOpen = false }
-    }
-    Field(key, "Paste your own key (kept on this device only)", secret = true) { key = it }
+    Field(key, "Paste your Groq or Gemini key (stays on this device)", secret = true) { key = it }
     Row(horizontalArrangement = Arrangement.spacedBy(mm * 12)) {
         Btn("Save key") { ui.saveKey(key) }
         Btn("Clear key", filled = false) { key = ""; ui.saveKey("") }
+        Btn("Close", filled = false) { ui.settingsOpen = false }
     }
     if (ui.app.hasKey) {
         Row(horizontalArrangement = Arrangement.spacedBy(mm * 12), verticalAlignment = Alignment.CenterVertically) {

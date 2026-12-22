@@ -4,7 +4,7 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-72%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-76%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
@@ -27,7 +27,16 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 
 Judging? [JUDGES.md](JUDGES.md) is a three-minute path with the proof for each claim.
 
-**Optional live mode:** paste your own free Groq or Gemini key under "Use my own free key", type any topic and Loci builds a room. No key is bundled in the app; the key stays on the device. If the request fails, Loci falls back to a ready-made room with a friendly note.
+## Any topic, furnished by a model
+
+Paste your own free Groq or Gemini key, type a topic, and the model furnishes your room. It does not invent shapes. It gets the list of our 54 objects, gives each idea the object that can act it out, and writes the image and the question around it. For "How volcanoes erupt" the smoking cauldron became magma, the brass machine the conduit, and the water cannon the eruption.
+
+<p align="center"><img src="docs/img/ai-room.png" alt="A room about volcanoes built by a model from one typed topic, in the PICO emulator" width="720"></p>
+
+- The app checks every answer before anything appears: lengths, ids, links, and that each object stands only once. A garbled answer is asked for once more; if that fails too, a ready-made room opens with a friendly note.
+- Models are retired without warning. That happened to both of our first choices, so each provider now has a backup model.
+- Tested on 2026-12-22 on free plans: in the last round 6 of 6 rooms worked, in about 2 to 4 s on Groq (`openai/gpt-oss-120b`) and 4 to 16 s on Gemini (`gemini-3.5-flash-lite`). One earlier room in the emulator came back garbled, which is why the second try exists. We have not checked every generated fact, so treat a new room as a draft.
+- No key is bundled; yours stays on the device. Run the same check yourself: [`LiveRoomTest.kt`](core/src/test/kotlin/loci/ai/LiveRoomTest.kt).
 
 ## How it works
 
@@ -45,7 +54,7 @@ flowchart LR
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 72 unit tests.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 76 unit tests.
 - `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
@@ -71,7 +80,7 @@ These studies support the method, not Loci itself. Loci has been tested only by 
 
 ## Quality
 
-- 84 passing unit tests: 72 for the core, 12 for the app (geometry, layout fit, saved state, a model for every idea).
+- 89 passing unit tests: 76 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.
