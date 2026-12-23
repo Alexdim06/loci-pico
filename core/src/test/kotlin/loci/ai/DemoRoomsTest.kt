@@ -3,6 +3,7 @@ package loci.ai
 import loci.model.validateRoom
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DemoRoomsTest {
@@ -22,8 +23,7 @@ class DemoRoomsTest {
     @Test fun noQuestionNamesItsIdeaAndEveryAnswerDoes() {
         fun plain(s: String) = s.lowercase().substringBefore(" (").filter { it.isLetterOrDigit() }
         for (r in DemoRooms.all) for (c in r.concepts) {
-            assertTrue(plain(c.title) !in plain(c.question), c.question)
-            assertTrue(plain(c.answer) !in plain(c.question), c.question)
+            assertFalse(loci.model.givesAway(c), c.question)
             assertTrue(plain(c.answer) in plain(c.title) || c.id in setOf("sa_node", "equation"), "${c.title}: ${c.answer}")
         }
     }

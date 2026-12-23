@@ -6,14 +6,13 @@ import loci.quiz.Landing
 /** All English UI copy. Keep lines short: panels are read at arm's length. */
 object Strings {
     const val APP_NAME = "Strange Room"
-    const val TAGLINE = "Turn any topic into a room you can walk through."
 
     data class Card(val title: String, val body: String)
 
     val ONBOARDING = listOf(
-        Card("Look around", "Your topic becomes a room. Each idea floats in its own place around you."),
-        Card("Grab a panel", "Pinch or click and drag a panel to put it where it feels right. Where you place it is how you remember it."),
-        Card("Walk the test", "When you're ready, we'll walk the room together and ask about each spot in turn."),
+        Card("Odd things, on purpose", "Choose a topic. Every idea becomes a strange object with its own place in front of you."),
+        Card("Move an object", "Pinch the object, not its card, and drag it to a spot you will remember. Tap the card to read it."),
+        Card("Walk the test", "The names disappear and the objects stay. We ask about each one, and you say honestly if you knew it."),
     )
 
     // Buttons
@@ -57,7 +56,6 @@ object Strings {
     }
 
     // Exploring hints
-    const val EXPLORE_HINT = "Look around. Grab any panel and move it somewhere memorable."
     const val MOVED_HINT = "Nice spot. Move a few more, then walk the test."
 
     // Hands

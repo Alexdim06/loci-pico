@@ -141,9 +141,12 @@ fun MainPanel(ui: LociUi) {
             Label(if (s.movedCount == 0) "Each object stands for one idea. Tap a card to read it, drag the object to a spot you will remember." else Strings.MOVED_HINT, 38, Pal.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(Strings.START_TEST) { ui.startTest() }
+                Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
+            }
+            // Four buttons do not fit in one row, and Home was the one cut off.
+            Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 if (ui.room == RoomState.OFF || ui.room == RoomState.NONE) Btn(Strings.USE_ROOM, filled = false) { ui.room = RoomState.ASKING }
                 HandsBtn(ui)
-                Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
             }
             when (ui.room) {
                 RoomState.SCANNING -> Strings.ROOM_SCANNING
@@ -168,6 +171,7 @@ fun MainPanel(ui: LociUi) {
                 Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                     Btn("\u2713 " + Strings.CORRECT, Pal.Ok) { ui.dispatch(AppEvent.Answer(true)) }
                     Btn("\u2717 " + Strings.MISSED, Pal.Bad) { ui.dispatch(AppEvent.Answer(false)) }
+                    Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
                 }
             }
         }

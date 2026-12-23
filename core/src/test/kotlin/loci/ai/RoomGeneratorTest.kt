@@ -157,6 +157,14 @@ class RoomGeneratorTest {
         assertEquals(3, t.calls)
     }
 
+    @Test fun aQuestionThatNamesItsAnswerIsAskedForAgain() {
+        val told = aiRoom.copy(concepts = aiRoom.concepts.mapIndexed { i, c -> if (i == 0) c.copy(question = "What does Concept 1 do?") else c })
+        val t = FakeTransport { 200 to reply(aiJson) }
+        t.response = { 200 to reply(if (t.calls == 1) RoomJson.encodeToString(Room.serializer(), told) else aiJson) }
+        assertIs<GenResult.Generated>(gen(t).generate("octopus"))
+        assertEquals(2, t.calls)
+    }
+
     @Test fun fileCacheKeysDoNotCollide() {
         val dir = Files.createTempDirectory("loci-cache").toFile()
         try {

@@ -50,8 +50,10 @@ class LociUi(private val context: Context) {
     }
     private val main = Handler(Looper.getMainLooper())
     // K5: generator is only touched on this single thread, so calls are serialised and never race with saveKey.
-    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
-    private var generator: RoomGenerator? = null
+    private var worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var generator: RoomGenerator? = null
+    /** The network call of a cancelled room cannot be stopped, but the next room must not queue behind it. */
+    private fun abandon() { worker.shutdown(); worker = java.util.concurrent.Executors.newSingleThreadExecutor(); generator = null }
 
     var app by mutableStateOf(AppState(hasKey = secure.get().isNotBlank()))
         private set
@@ -217,7 +219,7 @@ class LociUi(private val context: Context) {
 
     fun cancelGeneration() {
         timeout?.let(main::removeCallbacks); timeout = null
-        if (app.screen is Screen.Generating) dispatch(AppEvent.Home) // late results are dropped by the reducer
+        if (app.screen is Screen.Generating) { abandon(); dispatch(AppEvent.Home) } // late results are dropped by the reducer
     }
 
     fun generate(topic: String) {
@@ -227,6 +229,7 @@ class LociUi(private val context: Context) {
         val mine = Runnable {
             timeout = null // a late answer no longer counts
             if (app.screen is Screen.Generating) {
+                abandon()
                 dispatch(AppEvent.Home)
                 localNotice = "That took too long. Try again, or pick a ready-made room."
             }

@@ -11,6 +11,7 @@ import loci.model.Markers
 import loci.model.Props
 import loci.model.Room
 import loci.model.RoomJson
+import loci.model.givesAway
 import loci.model.parseRoom
 import loci.model.validateRoom
 import java.io.File
@@ -121,7 +122,7 @@ class RoomGenerator(
                 reason = "The AI reply was not a valid room JSON (${e.message?.lineSequence()?.first()?.take(160)}). Showing a demo room."
                 return@repeat
             }
-            val errors = validateRoom(room)
+            val errors = validateRoom(room) + room.concepts.filter(::givesAway).map { "question of '${it.id}' names the answer" }
             if (errors.isEmpty()) { cache.put(key, room); return GenResult.Generated(room) }
             reason = "The AI room failed checks (${errors.first()}). Showing a demo room."
         }

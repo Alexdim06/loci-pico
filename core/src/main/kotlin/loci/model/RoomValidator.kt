@@ -1,5 +1,10 @@
 package loci.model
 
+private fun plain(s: String) = s.lowercase().substringBefore(" (").filter { it.isLetterOrDigit() }
+
+/** The test shows only the object, so a question that names the idea gives the answer away. */
+fun givesAway(c: Concept) = listOf(c.title, c.answer).any { plain(it).isNotEmpty() && plain(it) in plain(c.question) }
+
 /** Returns human-readable problems; empty list = valid. */
 fun validateRoom(room: Room): List<String> {
     val errs = mutableListOf<String>()

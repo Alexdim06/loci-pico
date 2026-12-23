@@ -4,14 +4,14 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-92%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-93%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
 
-Strange Room is a memory-palace app for PICO headsets. The memory technique behind it is called the method of loci, which is why the code and the package are named `loci`. Choose a topic and a set of odd little 3D objects stands around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears and the objects stay where you put them. Last comes **Where was it?** The room empties, you get one object back at a time and put it where you remember it, and Loci shows how many centimetres you were off. In the Human Heart room a beating heart stands beside you, and the part in question lights up.
+Strange Room is a memory-palace app for PICO headsets. The memory technique behind it is called the method of loci, which is why the code and the package are named `loci`. Choose a topic and a set of odd little 3D objects appears in front of you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears, the objects stay where you put them, and you mark yourself whether you knew each one. Last comes **Where was it?** The room empties, you get one object back at a time and put it where you remember it, and the app shows how many centimetres you were off, seen from your seat (sideways and up or down; depth does not count). In the Human Heart room a beating heart stands beside you, and the part in question lights up.
 
-**Then come back tomorrow.** Strange Room keeps the room exactly as you left it. One button puts every object back in its place, without names, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now.
+**Then come back tomorrow.** Strange Room keeps the room exactly as you left it. One button puts every object back in its place, without names, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now. You mark that score yourself; "Where was it?" is the part the app measures.
 
 Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emulator.
 
@@ -60,7 +60,7 @@ flowchart LR
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 92 unit tests.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 93 unit tests.
 - `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
@@ -86,7 +86,7 @@ These studies support the method, not Strange Room itself. Strange Room has been
 
 ## Quality
 
-- 105 passing unit tests: 92 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
+- 106 passing unit tests: 93 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.

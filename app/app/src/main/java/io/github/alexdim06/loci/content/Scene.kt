@@ -30,6 +30,8 @@ private val ASKED_OFF = Vec3(0f, 0.40f, 0.02f)     // the object being asked abo
 private const val OBJECT_SIZE = 0.26f
 private const val SEATED_CARD = 0.55f              // cards on furniture are small, so neighbours on one table stay apart
 private const val HEART_SIZE = 0.36f
+private const val HUD = 0.68f
+private const val READING = 1.5f                   // an open card is for reading, so it grows
 
 private fun TransformComponent.set(p: Vec3, yaw: Float = 0f, scale: Float = 1f) {
     setPosition(Vector3(p.x, p.y, p.z)); setEulerAngles(EulerAngles(0f, yaw, 0f)); setScaleVector(Vector3(scale, scale, scale))
@@ -177,10 +179,11 @@ class Scene(private val ui: LociUi, private val models: Models) {
             h.enabled = c != null && p != null && (placing == null || inHand || c.id in back)
             if (c == null || p == null) return@forEachIndexed
             val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
-            val scale = if (seated) SEATED_CARD * growth(if (inHand) ui.held else p.position + o) else scales.getOrElse(placements.indexOf(p)) { 1f }
-            val near = if (ui.openId == c.id && !seated) 0.85f else 1f // an open card is taller, so it comes forward over its neighbours
+            val open = ui.openId == c.id
+            val scale = (if (seated) SEATED_CARD * growth(if (inHand) ui.held else p.position + o) else scales.getOrElse(placements.indexOf(p)) { 1f }) * if (open && !seated) READING else 1f
+            val near = if (open && !seated) 0.8f else 1f // an open card is taller, so it comes forward over its neighbours
             val pos = if (inHand) ui.held else Vec3((p.position.x + o.x) * near, 1.5f + (p.position.y + o.y - 1.5f) * near, (p.position.z + o.z) * near)
-            val lift = if (seated && (ui.openId == c.id || c.id == currentId)) 0.2f * growth(pos) else 0f // a taller card must not cover its object
+            val lift = if (seated && (open || c.id == currentId)) 0.2f * growth(pos) else 0f // a taller card must not cover its object
             val yaw = if (seated) facing(pos) else if (inHand) 0f else p.yawDeg
             h.tf().set(pos + Vec3(0f, lift, 0f), yaw, scale)
             val model = models[Props.file(room, c)]
@@ -188,7 +191,7 @@ class Scene(private val ui: LociUi, private val models: Models) {
             // On furniture the object keeps its place on every screen: its lowest point touches the surface.
             val off = if (seated) Vec3(0f, (-SEAT - lift / growth(pos) - (if (model != null) lowest(model) else -0.05f) * grow) / SEATED_CARD, 0f)
                 else if (c.id == currentId || (placing?.shown == true && c.id == placing.current?.id)) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
-            markers[i]?.tf()?.set(off, 0f, if (seated) grow / SEATED_CARD else grow)
+            markers[i]?.tf()?.set(off, 0f, if (seated) grow / SEATED_CARD else if (open) grow / READING else grow)
             if (c.id == currentId) spinning = markers[i]
             if (c.id == asked) markers[i]?.let { Sfx.play(Sfx.Kind.ASK, it) }
             boxes += Triple(pos + Vec3(0f, lift, 0f), yaw, scale)
@@ -210,6 +213,6 @@ class Scene(private val ui: LociUi, private val models: Models) {
         // Big screens sit straight ahead. During exploring/test the control/question panel has a fixed spot above the
         // fitted panel block (elevation ~+22 deg, 1.4 m away), so it never covers a concept panel.
         val hud = s is Screen.Exploring || s is Screen.WalkTest || placing != null
-        main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.40f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) 0.5f else 1f)
+        main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.44f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) HUD else 1f)
     }
 }
