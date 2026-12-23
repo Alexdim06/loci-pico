@@ -1,6 +1,6 @@
-# Loci: remember by place
+# Strange Room: remember by place
 
-<p align="center"><img src="docs/demo.gif" alt="Loci running in the PICO emulator" width="720"></p>
+<p align="center"><img src="docs/demo.gif" alt="Strange Room running in the PICO emulator" width="720"></p>
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
@@ -9,9 +9,9 @@
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
 
-Loci is a memory-palace app for PICO headsets. Choose a topic and a set of odd little 3D objects stands around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears and the objects stay where you put them. Last comes **Where was it?** The room empties, you get one object back at a time and put it where you remember it, and Loci shows how many centimetres you were off. In the Human Heart room a beating heart stands beside you, and the part in question lights up.
+Strange Room is a memory-palace app for PICO headsets. The memory technique behind it is called the method of loci, which is why the code and the package are named `loci`. Choose a topic and a set of odd little 3D objects stands around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears and the objects stay where you put them. Last comes **Where was it?** The room empties, you get one object back at a time and put it where you remember it, and Loci shows how many centimetres you were off. In the Human Heart room a beating heart stands beside you, and the part in question lights up.
 
-**Then come back tomorrow.** Loci keeps the room exactly as you left it. One button puts every object back in its place, without names, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now.
+**Then come back tomorrow.** Strange Room keeps the room exactly as you left it. One button puts every object back in its place, without names, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now.
 
 Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emulator.
 
@@ -23,9 +23,9 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 
 <p align="center"><img src="docs/img/where.png" alt="Where was it: the traveller put back 11 cm from its real spot in an empty room" width="560"></p>
 
-1. Download `loci-1.2.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
-2. Install it in the PICO emulator, or on a device: `pico-cli app install loci-1.2.apk`.
-3. Launch **Loci**, step through the three onboarding cards, choose a room.
+1. Download `strange-room-1.3.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
+2. Install it in the PICO emulator, or on a device: `pico-cli app install strange-room-1.3.apk`.
+3. Launch **Strange Room**, step through the three onboarding cards, choose a room.
 
 Judging? [JUDGES.md](JUDGES.md) is a three-minute path with the proof for each claim.
 
@@ -78,7 +78,7 @@ Install and launch with `pico-cli app install` / `pico-cli app launch` (set `PIC
 - Krokos, Plaisant and Varshney found better recall of faces placed in a virtual palace with a headset than on a desktop screen ([Virtual Reality, 2018](https://doi.org/10.1007/s10055-018-0346-3)).
 - Legge and colleagues found that a virtual room worked as well as a familiar real one for the method of loci ([Acta Psychologica, 2012](https://doi.org/10.1016/j.actpsy.2012.09.002)).
 
-These studies support the method, not Loci itself. Loci has been tested only by its developer, in the emulator, and its effect on learning has not been measured.
+These studies support the method, not Strange Room itself. Strange Room has been tested only by its developer, in the emulator, and its effect on learning has not been measured.
 
 ## Quality
 

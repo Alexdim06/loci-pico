@@ -5,7 +5,7 @@ import loci.quiz.Landing
 
 /** All English UI copy. Keep lines short: panels are read at arm's length. */
 object Strings {
-    const val APP_NAME = "Loci"
+    const val APP_NAME = "Strange Room"
     const val TAGLINE = "Turn any topic into a room you can walk through."
 
     data class Card(val title: String, val body: String)

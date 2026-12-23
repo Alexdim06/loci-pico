@@ -1,6 +1,6 @@
-# Loci in three minutes
+# Strange Room in three minutes
 
-1. Install the APK from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest), open Loci and skip the cards.
+1. Install the APK from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest), open Strange Room and skip the cards.
 2. Choose **The Human Heart**. Nine objects stand around you. Drag one to another spot.
 3. Press **Walk the test**. The names vanish, the objects stay, and the heart lights up the part in question.
 4. Answer all nine, then press **Where was it?** The room is empty. Drag each object back to its spot and see how far off you were.
@@ -17,4 +17,4 @@
 | A model furnishes the room with our objects (needs your own free key) | [`RoomGenerator.kt`](core/src/main/kotlin/loci/ai/RoomGenerator.kt), [`Props.kt`](core/src/main/kotlin/loci/model/Props.kt), [test](core/src/test/kotlin/loci/ai/RoomGeneratorTest.kt) |
 | All 63 models are our own | [`tools/make_models.py`](tools/make_models.py) |
 
-Not measured: whether Loci improves learning. Not tested: a real headset. Everything here was run in the official PICO emulator.
+Not measured: whether Strange Room improves learning. Not tested: a real headset. Everything here was run in the official PICO emulator.
