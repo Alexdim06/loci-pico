@@ -60,6 +60,11 @@ object Strings {
     const val EXPLORE_HINT = "Look around. Grab any panel and move it somewhere memorable."
     const val MOVED_HINT = "Nice spot. Move a few more, then walk the test."
 
+    // Hands
+    const val USE_HANDS = "Use my hands"
+    const val HANDS_ON = "Hands on. Pinch an object and move it."
+    const val HANDS_REFUSED = "Hands stay off. Look and pinch still works."
+
     // Walk test
     fun questionProgress(index: Int, total: Int) = "Spot ${index + 1} of $total"
     const val TURN_TO_SPOT = "Think of the object. What does it stand for?"

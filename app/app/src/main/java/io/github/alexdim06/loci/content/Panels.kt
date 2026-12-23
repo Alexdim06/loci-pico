@@ -141,8 +141,10 @@ fun MainPanel(ui: LociUi) {
             Label(if (s.movedCount == 0) "Each object stands for one idea. Tap a card to read it, drag the object to a spot you will remember." else Strings.MOVED_HINT, 38, Pal.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(Strings.START_TEST) { ui.startTest() }
+                HandsBtn(ui)
                 Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
             }
+            HandsHint(ui)
         }
         is Screen.WalkTest -> Glass(1000, rim = Pal.group(s.current.group)) {
             Label(Strings.questionProgress(s.index, s.questions.size), 38, Pal.Dim)
@@ -185,8 +187,10 @@ fun MainPanel(ui: LociUi) {
                 Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                     if (s.shown) Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
                     else if (ui.held != LociUi.HELD) Btn(Strings.PLACE) { ui.place() }
+                    if (!s.shown) HandsBtn(ui)
                     Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
                 }
+                if (!s.shown) HandsHint(ui)
             }
         }
     }
@@ -256,4 +260,15 @@ private fun Field(value: String, hint: String, secret: Boolean = false, modifier
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+@Composable
+private fun HandsBtn(ui: LociUi) {
+    if (ui.hands == HandsState.OFF) Btn(Strings.USE_HANDS, filled = false) { ui.hands = HandsState.ASKING }
+}
+
+@Composable
+private fun HandsHint(ui: LociUi) {
+    if (ui.hands == HandsState.ON) Label(Strings.HANDS_ON, 32, Pal.Dim)
+    if (ui.hands == HandsState.REFUSED) Label(Strings.HANDS_REFUSED, 32, Pal.Dim)
 }

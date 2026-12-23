@@ -4,7 +4,7 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-79%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-85%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
@@ -23,15 +23,17 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 
 <p align="center"><img src="docs/img/where.png" alt="Where was it: the traveller put back 11 cm from its real spot in an empty room" width="560"></p>
 
-1. Download `strange-room-1.3.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
-2. Install it in the PICO emulator, or on a device: `pico-cli app install strange-room-1.3.apk`.
+1. Download `strange-room-1.4.apk` (33 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
+2. Install it in the PICO emulator, or on a device: `pico-cli app install strange-room-1.4.apk`.
 3. Launch **Strange Room**, step through the three onboarding cards, choose a room.
 
 Judging? [JUDGES.md](JUDGES.md) is a three-minute path with the proof for each claim.
 
+Optional: **Use my hands** asks for the hand tracking permission. Then you can pinch an object where you see it, even across the room, and it follows your fingers. We tried it in the emulator with a simulated hand, not yet with a real one. Look and pinch works without it.
+
 ## Any topic, furnished by a model
 
-Paste your own free Groq or Gemini key, type a topic, and the model furnishes your room. It does not invent shapes. It gets the list of our 54 objects, gives each idea the object that can act it out, and writes the image and the question around it. For "How volcanoes erupt" the smoking cauldron became magma, the brass machine the conduit, and the water cannon the eruption.
+Paste your own free Groq or Gemini key, type a topic, and the model furnishes your room. It does not invent shapes. It gets the list of our 54 objects, gives each idea the object that can act it out, and writes the image and the question around it. For "How volcanoes erupt" the smoking cauldron became the magma chamber, the brass machine the conduit, and the rocket the eruption.
 
 <p align="center"><img src="docs/img/ai-room.png" alt="A room about volcanoes built by a model from one typed topic, in the PICO emulator" width="720"></p>
 
@@ -56,7 +58,7 @@ flowchart LR
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 79 unit tests.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 85 unit tests.
 - `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
@@ -82,7 +84,7 @@ These studies support the method, not Strange Room itself. Strange Room has been
 
 ## Quality
 
-- 92 passing unit tests: 79 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
+- 98 passing unit tests: 85 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.

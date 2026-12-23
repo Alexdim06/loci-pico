@@ -18,3 +18,5 @@
 | All 63 models are our own | [`tools/make_models.py`](tools/make_models.py) |
 
 Not measured: whether Strange Room improves learning. Not tested: a real headset. Everything here was run in the official PICO emulator.
+
+Optional: **Use my hands** asks for the hand tracking permission, then lets you pinch an object and move it ([`HandGrab.kt`](core/src/main/kotlin/loci/hands/HandGrab.kt), [test](core/src/test/kotlin/loci/hands/HandGrabTest.kt)). It was tried in the emulator with a simulated hand only. Look and pinch works without it.

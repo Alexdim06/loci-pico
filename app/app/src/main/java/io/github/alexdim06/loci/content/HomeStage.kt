@@ -1,9 +1,13 @@
 package io.github.alexdim06.loci.content
 
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -32,8 +36,25 @@ fun HomeStage() {
     val models = remember { Models(context) }
     val scene = remember { Scene(ui, models) }
     LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id }) { models.load(group); scene.modelsReady(group) } }
-    LaunchedEffect(Unit) { while (true) withFrameNanos { scene.tick(it / 1e9) } }
+    val hands = remember { Hands() }
+    // Asked for only when the player taps "Use my hands"; an earlier yes counts.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ui.hands = if (it) HandsState.ON else HandsState.REFUSED }
+    LaunchedEffect(Unit) { if (context.checkSelfPermission(HAND_PERMISSION) == PackageManager.PERMISSION_GRANTED) ui.hands = HandsState.ON }
+    LaunchedEffect(ui.hands) { if (ui.hands == HandsState.ASKING) ask.launch(HAND_PERMISSION) }
+    DisposableEffect(ui.hands == HandsState.ON) { if (ui.hands == HandsState.ON) hands.start(); onDispose { hands.stop() } }
     var lastDrag = 0L
+    fun drag(id: String, dx: Float, dy: Float, dz: Float) {
+        val now = System.currentTimeMillis()
+        if (now - lastDrag > 700) Sfx.play(Sfx.Kind.GRAB)
+        lastDrag = now
+        if (ui.app.screen is Screen.Placing) ui.hold(dx, dy, dz) else ui.move(id, dx, dy, dz)
+    }
+    LaunchedEffect(Unit) {
+        while (true) withFrameNanos {
+            scene.tick(it / 1e9)
+            if (ui.hands == HandsState.ON) scene.hover = hands.step(scene.root, scene.grabbable) { id, d -> drag(id, d.x, d.y, d.z) }
+        }
+    }
 
     SpatialView(
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
@@ -43,13 +64,10 @@ fun HomeStage() {
             ) { v ->
                 val name = v.targetEntity?.getName() ?: return@detectSpatialDragGesture
                 val placing = (ui.app.screen as? Screen.Placing)?.takeIf { !it.shown }
-                if (ui.app.screen !is Screen.Exploring && placing == null) return@detectSpatialDragGesture
+                if (hands.holding || (ui.app.screen !is Screen.Exploring && placing == null)) return@detectSpatialDragGesture
                 fun m(px: Float) = with(density) { conv.dpToLength(px.toDp(), LengthUnit.Meters) }
                 val d = v.dragAmount
-                val now = System.currentTimeMillis()
-                if (now - lastDrag > 700) Sfx.play(Sfx.Kind.GRAB)
-                lastDrag = now
-                if (placing != null) ui.hold(m(d.x), -m(d.y), m(d.z)) else ui.move(name.removePrefix(MARKER_ID), m(d.x), -m(d.y), m(d.z))
+                drag(name.removePrefix(MARKER_ID), m(d.x), -m(d.y), m(d.z))
             }
         },
         attachments = {

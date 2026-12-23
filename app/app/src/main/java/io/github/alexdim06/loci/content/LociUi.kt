@@ -27,6 +27,9 @@ import loci.quiz.nextRecall
 import loci.quiz.pastScore
 import loci.quiz.walkOrder
 
+/** Hand tracking is optional: OFF until asked, REFUSED keeps gaze and pinch. */
+enum class HandsState { OFF, ASKING, ON, REFUSED }
+
 /** Single source of truth for the UI: core's reducer state plus a few view-only fields. */
 class LociUi(private val context: Context) {
     private val prefs = context.getSharedPreferences("loci", Context.MODE_PRIVATE)
@@ -45,6 +48,7 @@ class LociUi(private val context: Context) {
     var localNotice by mutableStateOf<String?>(null)
     var revealed by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
+    var hands by mutableStateOf(HandsState.OFF)
     /** Per-concept drag offsets in metres (reset per room). */
     var offsets by mutableStateOf<Map<String, Vec3>>(emptyMap())
         private set

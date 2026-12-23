@@ -82,6 +82,13 @@ class Scene(private val ui: LociUi, private val models: Models) {
     private var placements: List<Placement> = emptyList()
     private var scales: List<Float> = emptyList()
 
+    /** What a hand can take right now: object id to where it stands. */
+    var grabbable: Map<String, Vec3> = emptyMap()
+        private set
+    /** The object under an open hand; it grows a little. */
+    var hover: String? = null
+        set(v) { if (field != v) { field = v; sync() } }
+
     init { ui.settler = ::settle }
 
     /** After a drag stops: move the panel to the nearest free spot if it covers another one. */
@@ -162,11 +169,12 @@ class Scene(private val ui: LociUi, private val models: Models) {
             h.tf().set(pos, if (inHand) 0f else p.yawDeg, scale)
             val model = models[Props.file(room, c)]
             val off = if (c.id == currentId || (placing?.shown == true && c.id == placing.current?.id)) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
-            markers[i]?.tf()?.set(off, 0f, if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f)
+            markers[i]?.tf()?.set(off, 0f, (if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f) * if (c.id == hover) 1.15f else 1f)
             if (c.id == currentId) spinning = markers[i]
             boxes += Triple(pos, p.yawDeg, scale)
             world[c.id] = localToRoom(pos, p.yawDeg, Vec3(off.x * scale, off.y * scale, off.z * scale))
         }
+        grabbable = if (s is Screen.Exploring) world.toMap() else if (placing != null && !placing.shown) world.filterKeys { it == placing.current?.id } else emptyMap()
         var d = 0
         if (room != null && s is Screen.Exploring) {
             for (l in room.links) {
