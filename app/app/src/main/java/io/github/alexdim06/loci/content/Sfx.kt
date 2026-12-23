@@ -3,6 +3,9 @@ package io.github.alexdim06.loci.content
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import com.pico.spatial.audio.SpatialAudioTrackExtension.SpatialAudioMode
+import com.pico.spatial.audio.SpatialAudioTrackExtension
+import com.pico.spatial.core.ecs.Entity
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -14,6 +17,7 @@ object Sfx {
         DROP(listOf(330.0 to 90)),
         CORRECT(listOf(659.25 to 90, 880.0 to 180)),
         WRONG(listOf(294.0 to 120, 220.0 to 200)),
+        ASK(listOf(0.0 to 350, 987.77 to 110, 1318.5 to 260)), // waits for the answer sound of the question before
         FINISH(listOf(523.25 to 110, 659.25 to 110, 783.99 to 110, 1046.5 to 300)),
     }
 
@@ -34,16 +38,18 @@ object Sfx {
 
     private val cache = HashMap<Kind, ShortArray>()
 
-    fun play(kind: Kind) {
+    /** With [at] the sound comes from that object, so the player turns toward it. Main thread. */
+    fun play(kind: Kind, at: Entity? = null) {
         if (muted) return
         runCatching {
             val data = cache.getOrPut(kind) { pcm(kind) }
-            val track = AudioTrack.Builder()
+            val builder = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build())
                 .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setBufferSizeInBytes(data.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
+            if (at != null) SpatialAudioTrackExtension().run { spatialAudioTrackExtensionConfig(SpatialAudioMode.OBJECT, false, builder); attachToEntityWithBuilder(at, builder) }
+            val track = builder.build()
             track.write(data, 0, data.size)
             track.setNotificationMarkerPosition(data.size - 1)
             track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
@@ -51,6 +57,6 @@ object Sfx {
                 override fun onPeriodicNotification(t: AudioTrack) {}
             })
             track.play()
-        }
+        }.onFailure { android.util.Log.w("Loci", "sound $kind", it) }
     }
 }

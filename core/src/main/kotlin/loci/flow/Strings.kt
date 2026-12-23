@@ -65,6 +65,13 @@ object Strings {
     const val HANDS_ON = "Hands on. Pinch an object and move it."
     const val HANDS_REFUSED = "Hands stay off. Look and pinch still works."
 
+    // The real room
+    const val USE_ROOM = "Use my furniture"
+    const val ROOM_SCANNING = "Looking for your table, your shelves, your sofa…"
+    const val ROOM_ON = "Your room is the palace now. Move an object and it lands on whatever is under it."
+    const val ROOM_REFUSED = "No problem, the objects stay in the air."
+    const val ROOM_NONE = "I found no furniture here, so the objects stay in the air."
+
     // Walk test
     fun questionProgress(index: Int, total: Int) = "Spot ${index + 1} of $total"
     const val TURN_TO_SPOT = "Think of the object. What does it stand for?"

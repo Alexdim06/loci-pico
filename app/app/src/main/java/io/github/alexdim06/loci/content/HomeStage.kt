@@ -42,6 +42,16 @@ fun HomeStage() {
     LaunchedEffect(Unit) { if (context.checkSelfPermission(HAND_PERMISSION) == PackageManager.PERMISSION_GRANTED) ui.hands = HandsState.ON }
     LaunchedEffect(ui.hands) { if (ui.hands == HandsState.ASKING) ask.launch(HAND_PERMISSION) }
     DisposableEffect(ui.hands == HandsState.ON) { if (ui.hands == HandsState.ON) hands.start(); onDispose { hands.stop() } }
+    // The same for the room: one scan after a tap on "Use my furniture", then tracking stops.
+    val askRoom = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ui.room = if (it) RoomState.SCANNING else RoomState.REFUSED }
+    LaunchedEffect(ui.room) {
+        when (ui.room) {
+            RoomState.ASKING -> if (context.checkSelfPermission(ROOM_PERMISSION) == PackageManager.PERMISSION_GRANTED) ui.room = RoomState.SCANNING else askRoom.launch(ROOM_PERMISSION)
+            RoomState.SCANNING -> { val found = orNull { scanRoom(scene.root) }.orEmpty(); ui.furnished(found, if (found.isEmpty()) null else orNull { markRoom(scene.root, ui.marks) }) }
+            RoomState.RETURNING -> { ui.returned(orNull { findMark(ui.seat?.anchor.orEmpty(), scene.root) }); ui.rescanned(orNull { scanRoom(scene.root) }.orEmpty()) }
+            else -> {}
+        }
+    }
     var lastDrag = 0L
     fun drag(id: String, dx: Float, dy: Float, dz: Float) {
         val now = System.currentTimeMillis()
@@ -83,6 +93,9 @@ fun HomeStage() {
     }
 }
 
+/** The room is a bonus: whatever goes wrong with it, the walk goes on. */
+private suspend fun <T> orNull(f: suspend () -> T): T? = try { f() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("Loci", "room", e); null }
+
 @Composable
 private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val s = ui.app.screen
@@ -92,7 +105,7 @@ private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     // Walk test: only the object stays in its place. Its name would give the answer away.
     val hidden = s is Screen.Placing && !(s.shown && s.current?.id == c?.id)
     if (c == null || hidden || (test != null && test.current.id != c.id)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
-    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = loci.model.Props.file(room, c) in models, open = ui.openId == c.id) {
+    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = loci.model.Props.file(room, c) in models, open = ui.openId == c.id, titleOnly = ui.seated && test == null && s is Screen.Exploring && ui.openId != c.id) {
         if (s is Screen.Exploring) ui.openId = if (ui.openId == c.id) null else c.id
     }
 }

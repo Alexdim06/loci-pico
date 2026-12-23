@@ -15,6 +15,7 @@ import com.pico.spatial.core.math.Vector3
 import loci.flow.Screen
 import loci.layout.Placement
 import loci.layout.Vec3
+import loci.layout.growth
 import loci.model.Props
 import loci.model.Room
 
@@ -27,6 +28,7 @@ private val OBJECT_OFF = Vec3(0.21f, 0.27f, 0.06f) // 3D memory objects are bigg
 private val TEST_OFF = Vec3(0f, 0.22f, 0.06f)      // walk test: the object alone in its place
 private val ASKED_OFF = Vec3(0f, 0.40f, 0.02f)     // the object being asked about, raised so its label stays readable
 private const val OBJECT_SIZE = 0.26f
+private const val SEATED_CARD = 0.55f              // cards on furniture are small, so neighbours on one table stay apart
 private const val HEART_SIZE = 0.36f
 
 private fun TransformComponent.set(p: Vec3, yaw: Float = 0f, scale: Float = 1f) {
@@ -77,6 +79,7 @@ class Scene(private val ui: LociUi, private val models: Models) {
     private val heart = Entity()
     private val glows = HashMap<String, Glow>()
     private var spinning: Entity? = null
+    private var lastAsked: String? = null
     private val objects = HashSet<Entity>()
     private var builtRoom: Room? = null
     private var placements: List<Placement> = emptyList()
@@ -94,6 +97,11 @@ class Scene(private val ui: LociUi, private val models: Models) {
     /** After a drag stops: move the panel to the nearest free spot if it covers another one. */
     private fun settle(id: String) {
         if (ui.app.screen !is Screen.Exploring || placements.isEmpty()) return
+        if (ui.seated) {
+            val base = placements.firstOrNull { it.conceptId == id }?.position ?: return
+            ui.landed(base + (ui.offsets[id] ?: return))?.let { ui.setOffset(id, it - base) }
+            return
+        }
         ui.setOffset(id, nudgeFree(placements, scales, ui.offsets, id))
     }
 
@@ -120,6 +128,10 @@ class Scene(private val ui: LociUi, private val models: Models) {
         }
         spinning?.tf()?.setEulerAngles(EulerAngles(0f, (35 * kotlin.math.sin(seconds * 1.2)).toFloat(), 0f))
     }
+
+    private val lows = HashMap<Entity, Float>()
+    /** How far under its centre an object of normal size reaches, in metres (a negative number). */
+    private fun lowest(model: Entity) = lows.getOrPut(model) { model.getVisualBounds(model).min.y * OBJECT_SIZE }
 
     private fun rebuild(room: Room?) {
         markers.forEachIndexed { i, m -> m?.let {
@@ -151,9 +163,11 @@ class Scene(private val ui: LociUi, private val models: Models) {
         val back = placing?.items?.take(placing.landings.size)?.map { it.id }.orEmpty() // these stand in the room again
         val currentId = (s as? Screen.WalkTest)?.current?.id
         spinning = null
+        val asked = currentId.takeIf { it != lastAsked }; lastAsked = currentId
         heart.enabled = room?.id == "human_heart" && glows.isNotEmpty()
         heart.tf().setPosition(Vector3(-0.53f, 2.0f, -1.24f))
         glows.forEach { (id, g) -> g.set(id == currentId) }
+        val seated = ui.seated
         val world = HashMap<String, Vec3>()
         val boxes = ArrayList<Triple<Vec3, Float, Float>>() // panel centre, yaw, scale, for keeping dots off text
         holders.forEachIndexed { i, h ->
@@ -162,17 +176,23 @@ class Scene(private val ui: LociUi, private val models: Models) {
             val inHand = placing != null && !placing.shown && placing.current?.id == c?.id
             h.enabled = c != null && p != null && (placing == null || inHand || c.id in back)
             if (c == null || p == null) return@forEachIndexed
-            val scale = scales.getOrElse(placements.indexOf(p)) { 1f }
             val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
-            val near = if (ui.openId == c.id) 0.85f else 1f // an open card is taller, so it comes forward over its neighbours
+            val scale = if (seated) SEATED_CARD * growth(if (inHand) ui.held else p.position + o) else scales.getOrElse(placements.indexOf(p)) { 1f }
+            val near = if (ui.openId == c.id && !seated) 0.85f else 1f // an open card is taller, so it comes forward over its neighbours
             val pos = if (inHand) ui.held else Vec3((p.position.x + o.x) * near, 1.5f + (p.position.y + o.y - 1.5f) * near, (p.position.z + o.z) * near)
-            h.tf().set(pos, if (inHand) 0f else p.yawDeg, scale)
+            val lift = if (seated && (ui.openId == c.id || c.id == currentId)) 0.2f * growth(pos) else 0f // a taller card must not cover its object
+            val yaw = if (seated) facing(pos) else if (inHand) 0f else p.yawDeg
+            h.tf().set(pos + Vec3(0f, lift, 0f), yaw, scale)
             val model = models[Props.file(room, c)]
-            val off = if (c.id == currentId || (placing?.shown == true && c.id == placing.current?.id)) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
-            markers[i]?.tf()?.set(off, 0f, (if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f) * if (c.id == hover) 1.15f else 1f)
+            val grow = (if (seated) (if (c.id == currentId) 1.3f else 1f) else if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f) * if (c.id == hover) 1.15f else 1f
+            // On furniture the object keeps its place on every screen: its lowest point touches the surface.
+            val off = if (seated) Vec3(0f, (-SEAT - lift / growth(pos) - (if (model != null) lowest(model) else -0.05f) * grow) / SEATED_CARD, 0f)
+                else if (c.id == currentId || (placing?.shown == true && c.id == placing.current?.id)) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
+            markers[i]?.tf()?.set(off, 0f, if (seated) grow / SEATED_CARD else grow)
             if (c.id == currentId) spinning = markers[i]
-            boxes += Triple(pos, p.yawDeg, scale)
-            world[c.id] = localToRoom(pos, p.yawDeg, Vec3(off.x * scale, off.y * scale, off.z * scale))
+            if (c.id == asked) markers[i]?.let { Sfx.play(Sfx.Kind.ASK, it) }
+            boxes += Triple(pos + Vec3(0f, lift, 0f), yaw, scale)
+            world[c.id] = localToRoom(pos + Vec3(0f, lift, 0f), yaw, Vec3(off.x * scale, off.y * scale, off.z * scale))
         }
         grabbable = if (s is Screen.Exploring) world.toMap() else if (placing != null && !placing.shown) world.filterKeys { it == placing.current?.id } else emptyMap()
         var d = 0
@@ -184,7 +204,7 @@ class Scene(private val ui: LociUi, private val models: Models) {
             }
         }
         if (placing?.shown == true) world[placing.current?.id]?.let { a -> // from the real spot to where the player put it
-            linkDots(a, Vec3(ui.held.x, ui.held.y + TEST_OFF.y, ui.held.z), DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z)); d++ }
+            linkDots(a, Vec3(ui.held.x, ui.held.y + if (seated) -SEAT / 2 else TEST_OFF.y, ui.held.z), DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z)); d++ }
         }
         for (i in d until dots.size) dots[i].enabled = false
         // Big screens sit straight ahead. During exploring/test the control/question panel has a fixed spot above the

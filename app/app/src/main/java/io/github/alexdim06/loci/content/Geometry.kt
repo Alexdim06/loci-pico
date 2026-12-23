@@ -124,3 +124,11 @@ fun insidePanel(pt: Vec3, pos: Vec3, yawDeg: Float, scale: Float): Boolean {
     val lx = dx * cos(a) - dz * sin(a) // inverse of localToRoom's rotation
     return kotlin.math.abs(lx) < PANEL_W / 2 * scale * 1.05 && kotlin.math.abs(pt.y - pos.y) < PANEL_H / 2 * scale * 1.05
 }
+
+/** On furniture the object stands under its card: the card's centre is this far above the surface. */
+const val SEAT = 0.34f
+fun seatOver(p: Vec3) = Vec3(p.x, p.y + SEAT * loci.layout.growth(p), p.z)
+operator fun Vec3.minus(o: Vec3) = Vec3(x - o.x, y - o.y, z - o.z)
+operator fun Vec3.plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
+/** The yaw that turns a card at [p] toward the seat. */
+fun facing(p: Vec3) = Math.toDegrees(kotlin.math.atan2(-p.x, -p.z).toDouble()).toFloat()

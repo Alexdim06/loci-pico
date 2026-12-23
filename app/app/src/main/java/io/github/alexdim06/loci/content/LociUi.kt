@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.alexdim06.loci.BuildConfig
+import kotlinx.serialization.json.Json
 import loci.ai.DemoRooms
 import loci.ai.FallbackKind
 import loci.ai.GenResult
@@ -18,10 +19,16 @@ import loci.flow.AppState
 import loci.flow.Screen
 import loci.layout.Placement
 import loci.layout.Vec3
+import loci.layout.Surface
+import loci.layout.furnish
+import loci.layout.growth
+import loci.layout.landsOn
 import loci.layout.layoutRoom
 import loci.model.Room
 import loci.model.Concept
 import loci.quiz.PastWalk
+import loci.quiz.Seat
+import loci.quiz.carry
 import loci.quiz.landing
 import loci.quiz.nextRecall
 import loci.quiz.pastScore
@@ -29,6 +36,9 @@ import loci.quiz.walkOrder
 
 /** Hand tracking is optional: OFF until asked, REFUSED keeps gaze and pinch. */
 enum class HandsState { OFF, ASKING, ON, REFUSED }
+
+/** The real room is optional too: ON means the objects stand on real furniture, RETURNING that their places are being found again. */
+enum class RoomState { OFF, ASKING, SCANNING, RETURNING, ON, REFUSED, NONE }
 
 /** Single source of truth for the UI: core's reducer state plus a few view-only fields. */
 class LociUi(private val context: Context) {
@@ -49,6 +59,15 @@ class LociUi(private val context: Context) {
     var revealed by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
     var hands by mutableStateOf(HandsState.OFF)
+    var room by mutableStateOf(RoomState.OFF)
+    val seated get() = room == RoomState.ON || room == RoomState.RETURNING
+    /** Set while the objects stand on furniture. */
+    var seat: Seat? = null
+        private set
+    /** Marks that saved walks still need. */
+    val marks: Set<String> get() = walks.values.mapNotNullTo(HashSet()) { it.seat?.anchor }
+    /** The flat tops of the last scan. Kept in memory only. */
+    private var surfaces: List<Surface> = emptyList()
     /** Per-concept drag offsets in metres (reset per room). */
     var offsets by mutableStateOf<Map<String, Vec3>>(emptyMap())
         private set
@@ -57,10 +76,43 @@ class LociUi(private val context: Context) {
     // Resume after process death: restore the last saved snapshot (see Persist).
     init {
         prefs.getString("state", null)?.let { Persist.decode(it, app.hasKey) }?.let { (a, o) -> app = a; offsets = o; movedIds = o.keys }
+        seat = prefs.getString("seat", null)?.let { runCatching { Json.decodeFromString(Seat.serializer(), it) }.getOrNull() }?.takeIf { app.screen is Screen.Exploring || app.screen is Screen.WalkTest || app.screen is Screen.Result }
+        if (seat != null) room = RoomState.RETURNING
     }
 
-    private val saveRun = Runnable { prefs.edit().putString("state", Persist.encode(app, offsets)).apply() }
+    private val saveRun = Runnable { prefs.edit().putString("state", Persist.encode(app, offsets)).putString("seat", seat?.let { Json.encodeToString(Seat.serializer(), it) }).apply() }
     private fun persist() { main.removeCallbacks(saveRun); main.postDelayed(saveRun, 250) }
+
+    /** The scan is in: every object goes to its own place on the furniture. What finds no place keeps floating. */
+    fun furnished(found: List<Surface>, mark: Seat?) {
+        val r = (app.screen as? Screen.Exploring)?.room ?: run { room = RoomState.OFF; return }
+        val order = route(r)
+        // left to right, so the walk goes round the room and not back and forth
+        val places = furnish(found, order.size).sortedBy { kotlin.math.atan2(it.x, -it.z) }
+        if (places.size < order.size) { room = RoomState.NONE; return }
+        surfaces = found; seat = mark ?: Seat("")
+        room = RoomState.ON
+        val base = fitToView(placements(r)).placements.associate { it.conceptId to it.position }
+        offsets = order.zip(places).associate { (c, p) -> c.id to (seatOver(p) - base.getValue(c.id)) }
+        movedIds = offsets.keys
+        Sfx.play(Sfx.Kind.SPAWN); persist()
+    }
+
+    /** The room was recognised: everything goes back to its real place, even if the headset started somewhere else. */
+    fun returned(now: Seat?) {
+        val from = seat; val r = roomOf(app.screen)
+        if (now != null && from != null && r != null) {
+            val base = fitToView(placements(r)).placements.associate { it.conceptId to it.position }
+            offsets = base.mapValues { (id, b) -> carry(b + (offsets[id] ?: Vec3(0f, 0f, 0f)), from, now) - b }
+            seat = now
+        }
+        persist()
+    }
+    fun rescanned(found: List<Surface>) { surfaces = found; room = RoomState.ON }
+    private fun roomOf(s: Screen) = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; is Screen.Placing -> s.room; is Screen.Result -> s.room; else -> null }
+
+    /** After a drag on furniture: the card goes above the place where its object lands. */
+    fun landed(card: Vec3): Vec3? = landsOn(surfaces, Vec3(card.x, card.y - SEAT * growth(card), card.z))?.let(::seatOver)
 
     /** Set by Scene: after a drag settles, pushes the panel off any panel it covers. */
     var settler: ((String) -> Unit)? = null
@@ -81,11 +133,12 @@ class LociUi(private val context: Context) {
         if (app.screen != Screen.Pick) return
         offsets = w.offsets.filterValues { it.size == 3 }.mapValues { (_, o) -> Vec3(o[0], o[1], o[2]) }
         movedIds = offsets.keys
+        seat = w.seat; room = if (seat != null) RoomState.RETURNING else RoomState.OFF
         dispatch(AppEvent.WalkAgain(w.room, route(w.room), pastScore(w, System.currentTimeMillis())))
     }
 
     private fun remember(room: Room, score: Int) {
-        val walk = PastWalk(room, offsets.mapValues { (_, o) -> listOf(o.x, o.y, o.z) }, score, room.concepts.size, System.currentTimeMillis())
+        val walk = PastWalk(room, offsets.mapValues { (_, o) -> listOf(o.x, o.y, o.z) }, score, room.concepts.size, System.currentTimeMillis(), seat)
         // shortcut: only the last 12 rooms are kept, raise it if people build more than that
         walks = (walks - room.id + (room.id to walk)).entries.sortedByDescending { it.value.at }.take(12).associate { it.toPair() }
         prefs.edit().putString("walks", Persist.encodeWalks(walks)).apply()
@@ -101,7 +154,7 @@ class LociUi(private val context: Context) {
         if (after is Screen.Placing && !after.shown) held = HELD
         if (e is AppEvent.Placed) Sfx.play(if (e.landing.right) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         when {
-            after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); Sfx.play(Sfx.Kind.SPAWN) }
+            after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); room = RoomState.OFF; seat = null; Sfx.play(Sfx.Kind.SPAWN) }
             after is Screen.Result && before !is Screen.Result -> {
                 if (after.total == after.room.concepts.size) remember(after.room, after.score) // a retry of missed spots is not a full walk
                 Sfx.play(Sfx.Kind.FINISH)

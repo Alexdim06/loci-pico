@@ -22,4 +22,12 @@ class RecallTest {
         assertEquals("7 / 9, a day ago", pastScore(walk("a", DAY_MS), now))
         assertEquals("7 / 9, 3 days ago", pastScore(walk("a", 3 * DAY_MS), now))
     }
+
+    @Test fun `places move with the room when the headset starts facing another way`() {
+        val shelf = loci.layout.Vec3(1f, 0.9f, -2f)
+        val now = carry(shelf, Seat("a"), Seat("a", 0.5f, 0.1f, 0f, 90f))
+        assertEquals(listOf(-1.5f, 1f, -1f), listOf(now.x, now.y, now.z).map { Math.round(it * 1000) / 1000f })
+        val back = carry(now, Seat("a", 0.5f, 0.1f, 0f, 90f), Seat("a"))
+        assertEquals(listOf(1f, 0.9f, -2f), listOf(back.x, back.y, back.z).map { Math.round(it * 1000) / 1000f })
+    }
 }

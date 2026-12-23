@@ -4,7 +4,7 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-85%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-92%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
@@ -30,6 +30,8 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 Judging? [JUDGES.md](JUDGES.md) is a three-minute path with the proof for each claim.
 
 Optional: **Use my hands** asks for the hand tracking permission. Then you can pinch an object where you see it, even across the room, and it follows your fingers. We tried it in the emulator with a simulated hand, not yet with a real one. Look and pinch works without it.
+
+Optional: **Use my furniture** asks for the room permission. The objects then leave the air and stand on your own bed, table and shelves; drag one and it lands on whatever is under it. The app keeps a mark of the room, so after a restart they are back on the same furniture, and in the test the asked object plays its sound from where it stands. Tried in two virtual rooms of the emulator, not yet in a real one.
 
 ## Any topic, furnished by a model
 
@@ -58,7 +60,7 @@ flowchart LR
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 85 unit tests.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 92 unit tests.
 - `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
 
 ## Build and run locally
@@ -84,7 +86,7 @@ These studies support the method, not Strange Room itself. Strange Room has been
 
 ## Quality
 
-- 98 passing unit tests: 85 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
+- 105 passing unit tests: 92 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.
