@@ -158,7 +158,7 @@ class LociUi(private val context: Context) {
         when {
             after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); room = RoomState.OFF; seat = null; Sfx.play(Sfx.Kind.SPAWN) }
             after is Screen.Result && before !is Screen.Result -> {
-                if (after.total == after.room.concepts.size) remember(after.room, after.score) // a retry of missed spots is not a full walk
+                if (after.total == after.room.concepts.size && after.room.source != DemoRooms.TASTE) remember(after.room, after.score) // a retry of missed spots is not a full walk, and the one-minute room must not replace the real one
                 Sfx.play(Sfx.Kind.FINISH)
             }
         }

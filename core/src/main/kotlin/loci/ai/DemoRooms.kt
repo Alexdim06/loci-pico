@@ -13,6 +13,13 @@ object DemoRooms {
         names.map { parseRoom(read(it)) }
     }
 
+    /** Three objects of the heart room in one row: the whole game in about a minute. */
+    val taste: Room by lazy {
+        val heart = all.first { it.id == "human_heart" }
+        heart.copy(source = TASTE, links = emptyList(), concepts = listOf("tricuspid", "left_ventricle", "mitral").map { id -> heart.concepts.first { it.id == id }.copy(group = 0) })
+    }
+    const val TASTE = "taste"
+
     // Class loader lookup works for JVM and Android (java resources are packed into the APK).
     private fun read(name: String): String =
         (DemoRooms::class.java.classLoader.getResourceAsStream("rooms/$name")

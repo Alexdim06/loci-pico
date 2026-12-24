@@ -38,6 +38,7 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import loci.quiz.pastScore
+import loci.ai.DemoRooms
 import loci.flow.AppEvent
 import loci.flow.Screen
 import loci.flow.Strings
@@ -126,6 +127,7 @@ fun MainPanel(ui: LociUi) {
             Label("${s.step + 1} / 3", 34, Pal.Dim)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(if (s.step >= 2) Strings.START else Strings.NEXT) { ui.dispatch(AppEvent.Next) }
+                if (s.step == 0) Btn(Strings.TASTE, filled = false) { ui.dispatch(AppEvent.PickDemo(DemoRooms.taste)) }
                 if (s.step < 2) Btn(Strings.SKIP, filled = false) { ui.dispatch(AppEvent.Skip) }
             }
         }

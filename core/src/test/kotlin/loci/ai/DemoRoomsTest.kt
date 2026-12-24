@@ -35,6 +35,16 @@ class DemoRoomsTest {
         assertEquals("spanish_greetings", DemoRooms.closestDemo("learn Spanish").id)
     }
 
+    @Test fun theOneMinuteRoomStartsFromTheWelcomeCardAndUsesTheHeartObjects() {
+        val r = DemoRooms.taste
+        assertEquals(emptyList(), validateRoom(r))
+        assertEquals(3, r.concepts.size)
+        assertEquals(1, loci.layout.layoutRoom(r).map { it.position.y }.toSet().size, "one row, in view at once")
+        for (c in r.concepts) assertEquals("human_heart_${c.id}", loci.model.Props.file(r, c))
+        val s = loci.flow.reduce(loci.flow.AppState(), loci.flow.AppEvent.PickDemo(r))
+        assertEquals(loci.flow.Screen.Exploring(r), s.screen)
+    }
+
     @Test fun closestDemoFallsBackToFirst() {
         assertEquals(DemoRooms.all.first(), DemoRooms.closestDemo("medieval jousting"))
         assertEquals(null, DemoRooms.closestDemoOrNull("medieval jousting"))

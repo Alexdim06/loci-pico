@@ -19,6 +19,7 @@ object Strings {
     const val NEXT = "Next"
     const val SKIP = "Skip"
     const val START = "Let's go"
+    const val TASTE = "Try it in a minute"
     const val HOME = "Home"
     const val START_TEST = "Walk the test"
     const val CORRECT = "I knew it"

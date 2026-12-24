@@ -1,5 +1,7 @@
 # Strange Room in three minutes
 
+Only one minute? Press **Try it in a minute** on the first card. It is the whole game with three objects of the heart room. Then come back for the rest.
+
 1. Install the APK from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest), open Strange Room and skip the cards.
 2. Choose **The Human Heart**. Nine objects stand in front of you. Drag one to another spot.
 3. Press **Walk the test**. The names vanish, the objects stay, and the heart lights up the part in question.

@@ -108,7 +108,7 @@ class AppFlowTest {
 
     @Test fun invalidEventsIgnored() {
         val welcome = AppState()
-        listOf(PickDemo(room), PanelMoved, StartTest(room.concepts), Answer(true), RetryMissed, GenerationDone("x", room))
+        listOf(PanelMoved, StartTest(room.concepts), Answer(true), RetryMissed, GenerationDone("x", room))
             .forEach { assertEquals(welcome, reduce(welcome, it)) }
         val exploring = run(Skip, PickDemo(room))
         listOf(Next, Skip, Answer(true), StartTest(emptyList()), PickDemo(room), RetryMissed)

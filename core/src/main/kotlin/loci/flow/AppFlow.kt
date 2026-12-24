@@ -70,7 +70,7 @@ fun reduce(state: AppState, event: AppEvent): AppState {
             else -> state
         }
         AppEvent.Skip -> if (s is Screen.Welcome) go(Screen.Pick) else state
-        is AppEvent.PickDemo -> if (s == Screen.Pick) go(Screen.Exploring(event.room)) else state
+        is AppEvent.PickDemo -> if (s == Screen.Pick || s is Screen.Welcome) go(Screen.Exploring(event.room)) else state
         is AppEvent.EnterTopic -> {
             val topic = event.topic.trim()
             if (s == Screen.Pick && state.hasKey && topic.isNotEmpty()) go(Screen.Generating(topic)) else state
