@@ -18,6 +18,7 @@ object Sfx {
         CORRECT(listOf(659.25 to 90, 880.0 to 180)),
         WRONG(listOf(294.0 to 120, 220.0 to 200)),
         ASK(listOf(0.0 to 350, 987.77 to 110, 1318.5 to 260)), // waits for the answer sound of the question before
+        BEAT(listOf(92.0 to 90, 0.0 to 170, 74.0 to 110)), // lub-dub
         FINISH(listOf(523.25 to 110, 659.25 to 110, 783.99 to 110, 1046.5 to 300)),
     }
 
@@ -39,24 +40,26 @@ object Sfx {
     private val cache = HashMap<Kind, ShortArray>()
 
     /** With [at] the sound comes from that object, so the player turns toward it. Main thread. */
-    fun play(kind: Kind, at: Entity? = null) {
-        if (muted) return
-        runCatching {
-            val data = cache.getOrPut(kind) { pcm(kind) }
+    fun play(kind: Kind, at: Entity? = null) { play(cache.getOrPut(kind) { pcm(kind) }, RATE, at) }
+
+    fun play(data: ShortArray, rate: Int, at: Entity?): AudioTrack? {
+        if (muted) return null
+        return runCatching {
             val builder = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build())
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setBufferSizeInBytes(data.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
             if (at != null) SpatialAudioTrackExtension().run { spatialAudioTrackExtensionConfig(SpatialAudioMode.OBJECT, false, builder); attachToEntityWithBuilder(at, builder) }
-            val track = builder.build()
-            track.write(data, 0, data.size)
-            track.setNotificationMarkerPosition(data.size - 1)
-            track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-                override fun onMarkerReached(t: AudioTrack) = t.release()
-                override fun onPeriodicNotification(t: AudioTrack) {}
-            })
-            track.play()
-        }.onFailure { android.util.Log.w("Loci", "sound $kind", it) }
+            builder.build().also { track ->
+                track.write(data, 0, data.size)
+                track.setNotificationMarkerPosition(data.size - 1)
+                track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
+                    override fun onMarkerReached(t: AudioTrack) = t.release()
+                    override fun onPeriodicNotification(t: AudioTrack) {}
+                })
+                track.play()
+            }
+        }.onFailure { android.util.Log.w("Loci", "sound", it) }.getOrNull()
     }
 }

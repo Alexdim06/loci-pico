@@ -17,7 +17,8 @@ import loci.ai.RoomGenerator
 import loci.flow.AppEvent
 import loci.flow.AppState
 import loci.flow.Screen
-import loci.layout.Placement
+import loci.layout.CARD_Y
+import loci.layout.RING_RADIUS
 import loci.layout.Vec3
 import loci.layout.Surface
 import loci.layout.furnish
@@ -25,14 +26,14 @@ import loci.layout.growth
 import loci.layout.landsOn
 import loci.layout.layoutRoom
 import loci.model.Room
-import loci.model.Concept
 import loci.quiz.PastWalk
 import loci.quiz.Seat
 import loci.quiz.carry
 import loci.quiz.landing
 import loci.quiz.nextRecall
 import loci.quiz.pastScore
-import loci.quiz.walkOrder
+import loci.quiz.nextStep
+import loci.quiz.waitDays
 
 /** Hand tracking is optional: OFF until asked, REFUSED keeps gaze and pinch. */
 enum class HandsState { OFF, ASKING, ON, REFUSED }
@@ -58,7 +59,6 @@ class LociUi(private val context: Context) {
     var app by mutableStateOf(AppState(hasKey = secure.get().isNotBlank()))
         private set
     var localNotice by mutableStateOf<String?>(null)
-    var revealed by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
     var hands by mutableStateOf(HandsState.OFF)
     var room by mutableStateOf(RoomState.OFF)
@@ -88,13 +88,13 @@ class LociUi(private val context: Context) {
     /** The scan is in: every object goes to its own place on the furniture. What finds no place keeps floating. */
     fun furnished(found: List<Surface>, mark: Seat?) {
         val r = (app.screen as? Screen.Exploring)?.room ?: run { room = RoomState.OFF; return }
-        val order = route(r)
+        val order = r.concepts
         // left to right, so the walk goes round the room and not back and forth
         val places = furnish(found, order.size).sortedBy { kotlin.math.atan2(it.x, -it.z) }
         if (places.size < order.size) { room = RoomState.NONE; return }
         surfaces = found; seat = mark ?: Seat("")
         room = RoomState.ON
-        val base = fitToView(placements(r)).placements.associate { it.conceptId to it.position }
+        val base = base(r)
         offsets = order.zip(places).associate { (c, p) -> c.id to (seatOver(p) - base.getValue(c.id)) }
         movedIds = offsets.keys
         Sfx.play(Sfx.Kind.SPAWN); persist()
@@ -104,7 +104,7 @@ class LociUi(private val context: Context) {
     fun returned(now: Seat?) {
         val from = seat; val r = roomOf(app.screen)
         if (now != null && from != null && r != null) {
-            val base = fitToView(placements(r)).placements.associate { it.conceptId to it.position }
+            val base = base(r)
             offsets = base.mapValues { (id, b) -> carry(b + (offsets[id] ?: Vec3(0f, 0f, 0f)), from, now) - b }
             seat = now
         }
@@ -125,7 +125,8 @@ class LociUi(private val context: Context) {
     val demos: List<Room> by lazy { DemoRooms.all }
     val savedKey: String get() = secure.get()
 
-    fun placements(room: Room): List<Placement> = layoutRoom(room)
+    /** Where every object stands before anyone moves it. */
+    private fun base(room: Room) = layoutRoom(room).associate { it.conceptId to it.position }
 
     private var walks by mutableStateOf(Persist.decodeWalks(prefs.getString("walks", null)))
     val recall: PastWalk? get() = nextRecall(walks.values, System.currentTimeMillis())
@@ -136,11 +137,17 @@ class LociUi(private val context: Context) {
         offsets = w.offsets.filterValues { it.size == 3 }.mapValues { (_, o) -> Vec3(o[0], o[1], o[2]) }
         movedIds = offsets.keys
         seat = w.seat; room = if (seat != null) RoomState.RETURNING else RoomState.OFF
-        dispatch(AppEvent.WalkAgain(w.room, route(w.room), pastScore(w, System.currentTimeMillis())))
+        dispatch(AppEvent.WalkAgain(w.room, w.room.concepts.shuffled(), pastScore(w, System.currentTimeMillis())))
     }
 
+    /** After a full walk: when to come back. Null after a retry or the one-minute room. */
+    var waitDays by mutableStateOf<Int?>(null)
+        private set
+
     private fun remember(room: Room, score: Int) {
-        val walk = PastWalk(room, offsets.mapValues { (_, o) -> listOf(o.x, o.y, o.z) }, score, room.concepts.size, System.currentTimeMillis(), seat)
+        val now = System.currentTimeMillis()
+        val walk = PastWalk(room, offsets.mapValues { (_, o) -> listOf(o.x, o.y, o.z) }, score, room.concepts.size, now, seat, nextStep(walks[room.id], score == room.concepts.size, now))
+        waitDays = walk.waitDays
         // shortcut: only the last 12 rooms are kept, raise it if people build more than that
         walks = (walks - room.id + (room.id to walk)).entries.sortedByDescending { it.value.at }.take(12).associate { it.toPair() }
         prefs.edit().putString("walks", Persist.encodeWalks(walks)).apply()
@@ -151,34 +158,50 @@ class LociUi(private val context: Context) {
         app = loci.flow.reduce(app, e)
         val after = app.screen
         if (after !is Screen.Pick) localNotice = null
-        if (after::class != before::class || (after is Screen.WalkTest && before is Screen.WalkTest && after.index != before.index)) revealed = false
         if (after !is Screen.Exploring) openId = null
-        if (after is Screen.Placing && !after.shown) held = HELD
+        if (after is Screen.Placing && !after.shown) { held = HELD; dropped = null }
         if (e is AppEvent.Placed) Sfx.play(if (e.landing.right) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         when {
-            after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); room = RoomState.OFF; seat = null; Sfx.play(Sfx.Kind.SPAWN) }
+            after is Screen.Exploring && before !is Screen.Exploring -> { offsets = emptyMap(); movedIds = emptySet(); room = RoomState.OFF; seat = null; met = emptySet(); Sfx.play(Sfx.Kind.SPAWN) }
             after is Screen.Result && before !is Screen.Result -> {
+                waitDays = null
                 if (after.total == after.room.concepts.size && after.room.source != DemoRooms.TASTE) remember(after.room, after.score) // a retry of missed spots is not a full walk, and the one-minute room must not replace the real one
                 Sfx.play(Sfx.Kind.FINISH)
             }
         }
-        if (e is AppEvent.Answer && before is Screen.WalkTest && after !is Screen.Result) Sfx.play(if (e.correct) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
-        if (e is AppEvent.Answer && after is Screen.Result) Sfx.play(if (e.correct) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         persist()
     }
 
     fun startTest() {
         val s = app.screen as? Screen.Exploring ?: return
-        dispatch(AppEvent.StartTest(route(s.room)))
+        dispatch(AppEvent.StartTest(s.room.concepts.shuffled()))
     }
 
     /** The idea whose card is open for reading. */
     var openId by mutableStateOf<String?>(null)
-
-    /** Where the player is holding the object in "Where was it?"; it starts within reach, straight ahead. */
-    var held by mutableStateOf(HELD)
         private set
-    fun hold(dx: Float, dy: Float, dz: Float) { held = Vec3(held.x + dx, held.y + dy, held.z + dz) }
+    fun open(id: String) { if (app.screen is Screen.Exploring) openId = if (openId == id) null else id }
+
+    /** Where the player looks, in degrees to the right of straight ahead. Changes every frame, so no panel watches it. */
+    var heading = 0f
+    /** The object straight in front of the player, and those they have already met in this room. */
+    var facing by mutableStateOf<String?>(null)
+        private set
+    var met by mutableStateOf(emptySet<String>())
+        private set
+    fun face(id: String?) { facing = id; if (id != null && app.screen is Screen.Exploring) met = met + id }
+    /** Which way to turn for the next object: -1 left, 1 right, 0 when it is in view. */
+    var turning by mutableStateOf(0)
+
+    var voice by mutableStateOf(prefs.getBoolean("voice", true).also { Sfx.muted = !it })
+        private set
+    fun switchVoice() { voice = !voice; Sfx.muted = !voice; prefs.edit().putBoolean("voice", voice).apply() }
+
+    /** The object in "Where was it?" goes where the player looks; a drag moves it from there. */
+    private var held by mutableStateOf(HELD)
+    private var dropped by mutableStateOf<Vec3?>(null)
+    val carried: Vec3 get() = dropped ?: spin(held, heading)
+    fun hold(dx: Float, dy: Float, dz: Float) { held = held + spin(Vec3(dx, dy, dz), -heading) }
 
     // shortcut: five objects keep it under a minute, raise it if players want the whole room
     fun startPlacing() { (app.screen as? Screen.Result)?.let { dispatch(AppEvent.StartPlacing(it.room.concepts.shuffled().take(5))) } }
@@ -186,17 +209,11 @@ class LociUi(private val context: Context) {
     fun place() {
         val s = app.screen as? Screen.Placing ?: return
         val c = s.current ?: return
-        if (!s.shown) dispatch(AppEvent.Placed(landing(c.id, held, spots(s.room))))
+        if (!s.shown) { val at = carried; dispatch(AppEvent.Placed(landing(c.id, at, spots(s.room)))); dropped = at }
     }
 
-    private fun route(room: Room): List<Concept> = walkOrder(room, placements(room), spots(room))
-
     /** Where every object of [room] stands now. */
-    private fun spots(room: Room): Map<String, Vec3> =
-        fitToView(placements(room)).placements.associate { p ->
-            val o = offsets[p.conceptId] ?: Vec3(0f, 0f, 0f)
-            p.conceptId to Vec3(p.position.x + o.x, p.position.y + o.y, p.position.z + o.z)
-        }
+    private fun spots(room: Room): Map<String, Vec3> = base(room).mapValues { (id, p) -> p + (offsets[id] ?: Vec3(0f, 0f, 0f)) }
 
     fun move(conceptId: String, dx: Float, dy: Float, dz: Float) {
         val o = offsets[conceptId] ?: Vec3(0f, 0f, 0f)
@@ -252,7 +269,7 @@ class LociUi(private val context: Context) {
     }
 
     companion object {
-        val HELD = Vec3(0f, 1.05f, -1.55f) // as far as the spots, so a drag moves it as much as the hand
+        val HELD = Vec3(0f, CARD_Y, -RING_RADIUS) // as far as the spots, so a drag moves it as much as the hand
         private const val KEY = "user_api_key"
         const val GENERATION_TIMEOUT_MS = 30_000L
         private var instance: LociUi? = null

@@ -10,11 +10,14 @@ import kotlin.test.*
 class AppFlowTest {
     private fun concept(id: String) = Concept(id, id, "s", "m", "cube", 0, "q $id?", "a")
     private val room = Room("r", "Planets", "planets", listOf(concept("a"), concept("b"), concept("c")))
-    private fun run(vararg events: AppEvent, from: AppState = AppState()) = events.fold(from, ::reduce)
+    private fun run(vararg events: AppEvent, from: AppState = AppState()) = events.fold(from) { s, e ->
+        if (e !== yes && e !== no) reduce(s, e) else reduce(reduce(s, Pick(if (e === yes) (s.screen as Screen.WalkTest).current.id else "?")), Next)
+    }
+    private val yes = Pick("right"); private val no = Pick("wrong")
 
     @Test fun happyPathDemoToResult() {
         val s = run(Next, Next, Next, PickDemo(room), PanelMoved, PanelMoved, StartTest(room.concepts),
-            Answer(true), Answer(false), Answer(true))
+            yes, no, yes)
         val r = assertIs<Screen.Result>(s.screen)
         assertEquals(2, r.score); assertEquals(3, r.total)
         assertEquals(listOf("b"), r.missed.map { it.id })
@@ -22,7 +25,7 @@ class AppFlowTest {
 
     @Test fun walkAgainGoesStraightToTheTestAndKeepsTheOldScore() {
         val again = WalkAgain(room, room.concepts, "1 / 3, a day ago")
-        val s = run(Skip, again, Answer(true), Answer(true), Answer(false))
+        val s = run(Skip, again, yes, yes, no)
         assertEquals("1 / 3, a day ago", assertIs<Screen.Result>(s.screen).before)
         assertNull(assertIs<Screen.WalkTest>(reduce(s, RetryMissed).screen).before)
         val exploring = run(Skip, PickDemo(room))
@@ -31,7 +34,7 @@ class AppFlowTest {
     }
 
     @Test fun objectsArePutBackOneByOneAfterTheTest() {
-        val result = run(Skip, PickDemo(room), StartTest(room.concepts.take(1)), Answer(true))
+        val result = run(Skip, PickDemo(room), StartTest(room.concepts.take(1)), yes)
         val first = reduce(result, StartPlacing(room.concepts.take(2)))
         assertEquals("a", assertIs<Screen.Placing>(first.screen).current?.id)
         assertEquals(first, reduce(first, Next)) // nothing placed yet
@@ -97,27 +100,42 @@ class AppFlowTest {
     }
 
     @Test fun retryMissedAsksOnlyMissed() {
-        val s = run(Skip, PickDemo(room), StartTest(room.concepts), Answer(false), Answer(true), Answer(false), RetryMissed)
+        val s = run(Skip, PickDemo(room), StartTest(room.concepts), no, yes, no, RetryMissed)
         val t = assertIs<Screen.WalkTest>(s.screen)
         assertEquals(listOf("a", "c"), t.questions.map { it.id })
         assertEquals(0, t.index)
-        val done = run(Answer(true), Answer(true), from = s)
+        val done = run(yes, yes, from = s)
         assertEquals(emptyList(), assertIs<Screen.Result>(done.screen).missed)
         assertEquals(done, reduce(done, RetryMissed)) // nothing left to retry
     }
 
+    @Test fun aRightAnswerWakesItsObjectAndAWrongOneStaysStone() {
+        val test = run(Skip, PickDemo(room), StartTest(room.concepts))
+        assertEquals(emptySet(), awake(test.screen))
+        assertEquals(test, reduce(test, Next)) // nothing pointed at yet
+        val right = reduce(test, Pick("a"))
+        assertEquals(setOf("a"), awake(right.screen))
+        assertEquals(right, reduce(right, Pick("b"))) // the first answer counts
+        val wrong = run(Next, Pick("c"), from = right)
+        assertEquals(setOf("a"), awake(wrong.screen))
+        val result = run(Next, yes, from = wrong)
+        assertEquals(setOf("a", "c"), awake(result.screen))
+        assertEquals(setOf("a", "c"), awake(reduce(result, RetryMissed).screen))
+        assertEquals(setOf("a", "b", "c"), awake(run(RetryMissed, yes, from = result).screen))
+    }
+
     @Test fun invalidEventsIgnored() {
         val welcome = AppState()
-        listOf(PanelMoved, StartTest(room.concepts), Answer(true), RetryMissed, GenerationDone("x", room))
+        listOf(PanelMoved, StartTest(room.concepts), Pick("a"), RetryMissed, GenerationDone("x", room))
             .forEach { assertEquals(welcome, reduce(welcome, it)) }
         val exploring = run(Skip, PickDemo(room))
-        listOf(Next, Skip, Answer(true), StartTest(emptyList()), PickDemo(room), RetryMissed)
+        listOf(Next, Skip, Pick("a"), StartTest(emptyList()), PickDemo(room), RetryMissed)
             .forEach { assertEquals(exploring, reduce(exploring, it)) }
         assertEquals(Screen.Pick, reduce(exploring, Home).screen)
     }
 
     @Test fun resultMessagesByBand() {
-        assertTrue(Strings.resultMessage(3, 3).startsWith("Perfect"))
+        assertTrue(Strings.resultMessage(3, 3).startsWith("You woke"))
         assertNotEquals(Strings.resultMessage(0, 3), Strings.resultMessage(2, 3))
         assertEquals(3, Strings.ONBOARDING.size)
     }

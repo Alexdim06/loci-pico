@@ -10,9 +10,9 @@ object Strings {
     data class Card(val title: String, val body: String)
 
     val ONBOARDING = listOf(
-        Card("Odd things, on purpose", "Choose a topic. Every idea becomes a strange object with its own place in front of you."),
-        Card("Move an object", "Pinch the object, not its card, and drag it to a spot you will remember. Tap the card to read it."),
-        Card("Walk the test", "The names disappear and the objects stay. We ask about each one, and you say honestly if you knew it."),
+        Card("Odd things, on purpose", "Every idea becomes a strange object, and the objects stand all around you. Turn your head: the room is bigger than a screen."),
+        Card("Give each one a place", "Look at an object and it tells you its name. Pinch it and drag it to a spot you will remember. Tap its card to read more."),
+        Card("Then everything turns to stone", "We ask, you point at the object. Every right answer wakes one up. Wake them all."),
     )
 
     // Buttons
@@ -22,9 +22,9 @@ object Strings {
     const val TASTE = "Try it in a minute"
     const val HOME = "Home"
     const val START_TEST = "Walk the test"
-    const val CORRECT = "I knew it"
-    const val MISSED = "Not yet"
-    const val SHOW_ANSWER = "Show answer"
+    const val SHOW_ME = "Show me"
+    const val VOICE_ON = "Voice on"
+    const val VOICE_OFF = "Voice off"
     const val RETRY_MISSED = "Retry the ones I missed"
     const val NEW_ROOM = "Pick another room"
 
@@ -57,6 +57,7 @@ object Strings {
     }
 
     // Exploring hints
+    fun met(n: Int, of: Int) = if (n < of) "Met $n of $of. Look at an object to hear its name, tap it to read more." else "You have met them all. Drag them where you like, then start the test."
     const val MOVED_HINT = "Nice spot. Move a few more, then walk the test."
 
     // Hands
@@ -73,27 +74,39 @@ object Strings {
 
     // Walk test
     fun questionProgress(index: Int, total: Int) = "Spot ${index + 1} of $total"
-    const val TURN_TO_SPOT = "Think of the object. What does it stand for?"
+    const val POINT = "Look around. Point at the object that answers this."
+    const val RIGHT = "Yes. It is awake."
+    fun wrong(picked: String?) = if (picked == null) "It was this one" else "That was: $picked"
+    const val TURN_LEFT = "\u2190  Turn left"
+    const val TURN_RIGHT = "Turn right  \u2192"
 
     fun lastTime(before: String) = "Last time: $before"
 
     // Where was it?
     const val WHERE = "Where was it?"
-    const val WHERE_HINT = "The room is empty. Drag this object back to its spot."
+    const val WHERE_HINT = "The room is empty. The object follows your eyes: turn to its spot."
     const val PLACE = "It was here"
     fun landed(l: Landing) = if (l.right) "Right spot, ${l.cm} cm off" else "Not there: ${l.cm} cm off"
     fun placedTitle(ls: List<Landing>) = "${ls.count { it.right }} / ${ls.size} back in place"
     fun placedMessage(ls: List<Landing>) = "On average ${ls.sumOf { it.cm } / ls.size} cm from the real spot."
+
+    // The Human Heart tells its own story
+    const val HEART_STOPPED = "This heart has stopped. Each right answer brings one part back."
+    const val HEART_ALIVE = "It beats again. Dark blood comes back from your body, goes round the room and returns to you bright red. You are the body."
+
+    const val ALL_AWAKE = "The whole room is awake"
+
+    fun comeBack(days: Int) = if (days == 1) "Walk it again tomorrow." else "Walk it again in $days days."
 
     // Result by score band
     fun resultTitle(score: Int, total: Int) = "$score / $total remembered"
     fun resultMessage(score: Int, total: Int): String {
         val pct = if (total == 0) 0 else score * 100 / total
         return when {
-            pct == 100 -> "Perfect walk. The room is yours."
-            pct >= 70 -> "Great memory palace. Just a few spots to revisit."
-            pct >= 40 -> "Good start. A second walk will lock it in."
-            else -> "Every palace starts empty. Walk the missed spots once more."
+            pct == 100 -> "You woke every object in it."
+            pct >= 70 -> "Almost. Wake the last ones and see what happens."
+            pct >= 40 -> "Good start. Wake the ones that are still stone."
+            else -> "Most of the room is still stone. Walk it once more."
         }
     }
 }

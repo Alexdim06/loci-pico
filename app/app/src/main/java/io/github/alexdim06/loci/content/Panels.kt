@@ -42,6 +42,7 @@ import loci.ai.DemoRooms
 import loci.flow.AppEvent
 import loci.flow.Screen
 import loci.flow.Strings
+import loci.layout.closes
 import loci.model.Concept
 
 /** Lantern Glass palette (docs/UX.md). */
@@ -96,23 +97,27 @@ fun Glass(widthMm: Int, rim: Color = Pal.Amber, content: @Composable () -> Unit)
     ) { content() }
 }
 
-/** Panel that floats at the concept's placement: name and image, and the fact once it is [open]. When [asked] in the walk test its text waits for the reveal;
- * without a 3D object the mnemonic is the cue. */
+/** The card under an object: its [name], the [image] to remember it by, and the fact once it is [open]. [told] marks the answer of the test. */
 @Composable
-fun ConceptPanel(c: Concept, asked: Boolean, revealed: Boolean, hasObject: Boolean, open: Boolean, titleOnly: Boolean, onTap: () -> Unit) {
+fun ConceptPanel(c: Concept, told: Boolean, name: Boolean, image: Boolean, open: Boolean, onTap: () -> Unit) {
     val mm = rememberMm()
-    val rim = if (asked) Color.White else Pal.group(c.group)
     val shape = RoundedCornerShape(mm * 30)
     Column(
-        Modifier.width(mm * 700).heightIn(min = mm * if (asked || titleOnly) 0 else 300).clickable(enabled = !asked, onClick = onTap).background(if (open) Pal.Glass.copy(alpha = 1f) else Pal.Glass, shape)
-            .border(BorderStroke(mm * if (asked) 10 else 3, rim.copy(alpha = if (asked) 1f else 0.6f)), shape)
+        Modifier.width(mm * 700).clickable(onClick = onTap).background(if (open) Pal.Glass.copy(alpha = 1f) else Pal.Glass, shape)
+            .border(BorderStroke(mm * if (told) 10 else 3, if (told) Color.White else Pal.group(c.group).copy(alpha = 0.6f)), shape)
             .padding(mm * 24),
         verticalArrangement = Arrangement.spacedBy(mm * 8, Alignment.CenterVertically),
     ) {
-        Label(if (asked && !revealed) (if (hasObject) "?" else c.mnemonic) else c.title, if (titleOnly) 72 else 54, Pal.Text, FontWeight.SemiBold, maxLines = if (titleOnly) 2 else 3)
+        if (name) Label(c.title, 60, Pal.Text, FontWeight.SemiBold, maxLines = 2)
         if (open) Label(c.summary, 38, Pal.Text)
-        if ((!asked && !titleOnly) || revealed) Label(c.mnemonic, 40, Pal.Amber, italic = true, maxLines = if (open) Int.MAX_VALUE else 3)
+        if (image) Label(c.mnemonic, 40, Pal.Amber, italic = true, maxLines = if (open) Int.MAX_VALUE else 3)
     }
+}
+
+/** An arrow toward the next object, for everything that is behind the player. */
+@Composable
+private fun TurnHint(ui: LociUi) {
+    if (ui.turning != 0) Label(if (ui.turning < 0) Strings.TURN_LEFT else Strings.TURN_RIGHT, 46, Pal.Ok, FontWeight.SemiBold)
 }
 
 @Composable
@@ -140,10 +145,12 @@ fun MainPanel(ui: LociUi) {
         is Screen.Exploring -> Glass(1000) {
             st.notice?.let { Label(it, 34, Pal.Amber) }
             Label(s.room.title, 40, Pal.Amber, FontWeight.SemiBold)
-            Label(if (s.movedCount == 0) "Each object stands for one idea. Tap a card to read it, drag the object to a spot you will remember." else Strings.MOVED_HINT, 38, Pal.Text)
+            Label(if (s.movedCount == 0) Strings.met(ui.met.size, s.room.concepts.size) else Strings.MOVED_HINT, 38, Pal.Text)
+            TurnHint(ui)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 Btn(Strings.START_TEST) { ui.startTest() }
                 Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
+                Btn(if (ui.voice) Strings.VOICE_OFF else Strings.VOICE_ON, filled = false) { ui.switchVoice() }
             }
             // Four buttons do not fit in one row, and Home was the one cut off.
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
@@ -159,29 +166,27 @@ fun MainPanel(ui: LociUi) {
             }?.let { Label(it, 32, Pal.Dim) }
             HandsHint(ui)
         }
-        is Screen.WalkTest -> Glass(1000, rim = Pal.group(s.current.group)) {
+        is Screen.WalkTest -> Glass(1200, rim = Pal.group(s.current.group)) {
             Label(Strings.questionProgress(s.index, s.questions.size), 38, Pal.Dim)
-            Label(Strings.TURN_TO_SPOT, 38, Pal.Dim)
+            if (s.room.id == "human_heart" && s.questions.size == s.room.concepts.size && s.index == 0 && s.picked == null && s.before == null) Label(Strings.HEART_STOPPED, 38, Pal.Amber)
             Label(s.current.question, 60, Pal.Text, FontWeight.SemiBold)
-            if (!ui.revealed) {
-                Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
-                    Btn(Strings.SHOW_ANSWER) { ui.revealed = true }
-                    Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
-                }
-            } else {
-                Label(s.current.answer, 46, Pal.Amber, FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
-                    Btn("\u2713 " + Strings.CORRECT, Pal.Ok) { ui.dispatch(AppEvent.Answer(true)) }
-                    Btn("\u2717 " + Strings.MISSED, Pal.Bad) { ui.dispatch(AppEvent.Answer(false)) }
-                    Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
-                }
+            if (s.picked == null) Label(Strings.POINT, 38, Pal.Dim)
+            else Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 40)) { // one line: panels are cut off at about 0.66 m
+                if (s.right) Label("\u2713 " + Strings.RIGHT, 46, Pal.Ok, FontWeight.SemiBold)
+                else Label(Strings.wrong(s.room.concepts.firstOrNull { it.id == s.picked }?.title), 46, Pal.Bad, FontWeight.SemiBold)
+                TurnHint(ui)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                if (s.picked == null) Btn(Strings.SHOW_ME, filled = false) { ui.dispatch(AppEvent.Pick("")) } else Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
+                Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
             }
         }
         is Screen.Result -> Glass(1000) {
-            Label(Strings.resultTitle(s.score, s.total), 70, Pal.Amber, FontWeight.SemiBold)
+            Label(if (s.missed.isEmpty()) Strings.ALL_AWAKE else Strings.resultTitle(s.score, s.total), 70, Pal.Amber, FontWeight.SemiBold)
             s.before?.let { Label(Strings.lastTime(it), 44, Pal.Ok, FontWeight.SemiBold) }
-            Label(Strings.resultMessage(s.score, s.total), 38, Pal.Text)
-            if (s.missed.isNotEmpty()) Label("Missed: " + s.missed.joinToString(", ") { it.title }, 36, Pal.Text, maxLines = 3)
+            Label(if (s.missed.isEmpty() && s.room.id == "human_heart" && closes(s.room)) Strings.HEART_ALIVE else Strings.resultMessage(s.score, s.total), 38, Pal.Text)
+            ui.waitDays?.let { Label(Strings.comeBack(it), 38, Pal.Dim) }
+            if (s.missed.isNotEmpty()) Label("Still stone: " + s.missed.joinToString(", ") { it.title }, 36, Pal.Text, maxLines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                 if (s.missed.isNotEmpty()) Btn(Strings.RETRY_MISSED, Pal.Bad) { ui.dispatch(AppEvent.RetryMissed) }
                 Btn(Strings.WHERE, Pal.Ok) { ui.startPlacing() }
@@ -200,7 +205,7 @@ fun MainPanel(ui: LociUi) {
                 else Label(Strings.WHERE_HINT, 54, Pal.Text, FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                     if (s.shown) Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
-                    else if (ui.held != LociUi.HELD) Btn(Strings.PLACE) { ui.place() }
+                    else Btn(Strings.PLACE) { ui.place() }
                     if (!s.shown) HandsBtn(ui)
                     Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
                 }

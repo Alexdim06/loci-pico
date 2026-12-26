@@ -26,25 +26,32 @@ class Models(context: Context) {
     }
 }
 
-/** Makes one heart part glow and puts its own materials back afterwards. Global: replacing a ModelComponent frees its scoped mesh and materials. */
-class Glow(root: Entity) {
+enum class Look { OWN, AMBER, STONE }
+
+/** Makes a model glow or turn to stone and puts its own materials back afterwards. Global: replacing a ModelComponent frees its scoped mesh and materials. */
+class Skin(root: Entity) {
     private val meshes = ArrayList<Pair<Entity, List<Material>>>().also { collect(root, it) }
-    private val amber = PhysicallyBasedMaterial.create().apply {
-        setBaseColor(Color4(1f, 0.66f, 0.12f, 1f)); setEmissiveColor(Color4(0.45f, 0.24f, 0.02f, 1f)); setMetallic(0f); setRoughness(0.45f); toGlobal()
-    }
-    private var on = false
+    private var look = Look.OWN
 
     private fun collect(e: Entity, out: MutableList<Pair<Entity, List<Material>>>) {
         e.components[ModelComponent::class.java]?.let { it.mesh.toGlobal(); out += e to it.materials.onEach { m -> m.toGlobal() }.toList() }
         e.getChildren().forEach { collect(it, out) }
     }
 
-    fun set(value: Boolean) {
-        if (value == on) return
-        on = value
+    fun set(value: Look) {
+        if (value == look) return
+        look = value
         for ((e, own) in meshes) {
             val mesh = e.components[ModelComponent::class.java]!!.mesh
-            e.components.set(ModelComponent(mesh, if (value) Array<Material>(own.size) { amber } else own.toTypedArray()))
+            e.components.set(ModelComponent(mesh, when (value) { Look.OWN -> own.toTypedArray(); Look.AMBER -> Array<Material>(own.size) { amber }; Look.STONE -> Array<Material>(own.size) { stone } }))
+        }
+    }
+
+    private companion object {
+        val amber by lazy { paint(Color4(1f, 0.66f, 0.12f, 1f), Color4(0.45f, 0.24f, 0.02f, 1f), 0.45f) }
+        val stone by lazy { paint(Color4(0.42f, 0.43f, 0.46f, 1f), Color4(0.03f, 0.03f, 0.035f, 1f), 0.95f) }
+        fun paint(base: Color4, light: Color4, rough: Float) = PhysicallyBasedMaterial.create().apply {
+            setBaseColor(base); setEmissiveColor(light); setMetallic(0f); setRoughness(rough); toGlobal()
         }
     }
 }

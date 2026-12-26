@@ -3,6 +3,7 @@ package io.github.alexdim06.loci.content
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.InteractableComponent
+import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.MeshResource
@@ -12,26 +13,34 @@ import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
+import kotlin.math.abs
 import loci.flow.Screen
+import loci.flow.awake
 import loci.layout.Placement
 import loci.layout.Vec3
+import loci.layout.arcBetween
+import loci.layout.around
+import loci.layout.closes
 import loci.layout.growth
+import loci.layout.heading
+import loci.layout.layoutRoom
+import loci.layout.turn
 import loci.model.Props
 import loci.model.Room
 
 const val MAX_SLOTS = 12   // RoomValidator allows 3..12 concepts
-const val MAX_LINKS = 16
-const val DOTS = 10
 const val MARKER_ID = "loci-marker-"
-private val MARKER_OFF = Vec3(0.29f, 0.19f, 0.09f) // top-right corner of the panel, in front of it
-private val OBJECT_OFF = Vec3(0.21f, 0.27f, 0.06f) // 3D memory objects are bigger, so they stand on the panel's top edge
-private val TEST_OFF = Vec3(0f, 0.22f, 0.06f)      // walk test: the object alone in its place
-private val ASKED_OFF = Vec3(0f, 0.40f, 0.02f)     // the object being asked about, raised so its label stays readable
+private const val STREAMS = 13    // one from each object to the next, and one more through the player
+private const val DOTS = 24
 private const val OBJECT_SIZE = 0.26f
+private const val CARD = 0.8f
 private const val SEATED_CARD = 0.55f              // cards on furniture are small, so neighbours on one table stay apart
 private const val HEART_SIZE = 0.36f
 private const val HUD = 0.68f
-private const val READING = 1.5f                   // an open card is for reading, so it grows
+private const val READING = 1.3f                   // an open card is for reading, so it grows
+private const val OBJECT_UP = 0.46f                // the object floats this far above the middle of its card
+private const val GROWN = 1.7f                     // and is this much larger in the ring than on furniture
+private val CHEST = Vec3(0f, 1.0f, -0.45f)         // where the blood reaches the player
 
 private fun TransformComponent.set(p: Vec3, yaw: Float = 0f, scale: Float = 1f) {
     setPosition(Vector3(p.x, p.y, p.z)); setEulerAngles(EulerAngles(0f, yaw, 0f)); setScaleVector(Vector3(scale, scale, scale))
@@ -45,7 +54,7 @@ private fun part(mesh: MeshResource, c: androidx.compose.ui.graphics.Color, at: 
     ModelEntity(mesh, colorOf(c)).also { it.tf().setPosition(Vector3(at.x, at.y, at.z)); it.tf().setEulerAngles(EulerAngles(0f, 0f, roll)) }
 
 /** The concept's 3D memory object, or for rooms without models a marker shape from core's Markers.ALL. */
-fun buildMarker(shape: String, color: androidx.compose.ui.graphics.Color, id: String, model: Entity? = null): Entity {
+private fun buildBody(shape: String, color: androidx.compose.ui.graphics.Color, model: Entity?): Entity {
     val root = Entity()
     val s = 0.10f
     if (model != null) root.addChild(model.also { it.tf().set(Vec3(0f, 0f, 0f), 0f, OBJECT_SIZE) }) else when (shape) {
@@ -65,38 +74,66 @@ fun buildMarker(shape: String, color: androidx.compose.ui.graphics.Color, id: St
             root.addChild(part(MeshResource.createBox(Vector3(s / 6, s, s / 6), 0f), color, Vec3(0f, -s / 8, 0f)))
         }
     }
-    root.setName(MARKER_ID + id)
-    root.components.set(InteractableComponent())
-    root.components.set(CollisionComponent(collisionShape = listOf(ShapeResource.createSphere(if (model != null) OBJECT_SIZE / 2 else 0.09f)), physicsMaterial = PhysicsMaterialResource()))
     return root
 }
 
-/** Owns every 3D entity; [sync] makes them match the UI state. Called from SpatialView.update on the main thread. */
-class Scene(private val ui: LociUi, private val models: Models) {
+/** What the player points at and grabs. It keeps still while the body in it moves. */
+private fun buildMarker(id: String, body: Entity, big: Boolean): Entity = Entity().also {
+    it.addChild(body)
+    it.setName(MARKER_ID + id)
+    it.components.set(InteractableComponent())
+    it.components.set(CollisionComponent(collisionShape = listOf(ShapeResource.createSphere(if (big) OBJECT_SIZE / 2 else 0.09f)), physicsMaterial = PhysicsMaterialResource()))
+}
+
+/** Blood or light flowing from one object to the next; a null end is the player. */
+private class Stream(val from: String?, val to: String?)
+
+/** Owns every 3D entity; [sync] makes them match the UI state, [tick] moves them. Called on the main thread. */
+class Scene(private val ui: LociUi, private val models: Models, private val voice: Voice) {
     val root = Entity()
     val main = Entity()
     val holders = List(MAX_SLOTS) { Entity() }
     private val markers = arrayOfNulls<Entity>(MAX_SLOTS)
-    private val dots = List(MAX_LINKS * DOTS) { ModelEntity(MeshResource.createSphere(0.008f), unlit(1f, 0.93f, 0.8f, 0.85f)) }
+    private val bodies = arrayOfNulls<Entity>(MAX_SLOTS)   // the part of a marker that moves when it is awake
+    private val skins = arrayOfNulls<Skin>(MAX_SLOTS)
+    private val motions = Array(MAX_SLOTS) { Motion.SWAY }
+    private val drop = MeshResource.createSphere(0.02f).also { it.toGlobal() }
+    private val dark = unlit(0.52f, 0.05f, 0.12f).also { it.toGlobal() }
+    private val bright = unlit(1f, 0.16f, 0.14f).also { it.toGlobal() }
+    private val light = unlit(1f, 0.78f, 0.42f).also { it.toGlobal() }
+    private val dots = List(STREAMS * DOTS) { ModelEntity(drop, light) }
     private val heart = Entity()
-    private val glows = HashMap<String, Glow>()
-    private var spinning: Entity? = null
-    private var lastAsked: String? = null
-    private val objects = HashSet<Entity>()
+    private val glows = HashMap<String, Skin>()
+    private val modelSkins = HashMap<Entity, Skin>()
     private var builtRoom: Room? = null
     private var placements: List<Placement> = emptyList()
-    private var scales: List<Float> = emptyList()
+    private var streams: List<Stream> = emptyList()
+    private var awake: Set<String> = emptySet()
+    private var alive = false           // everything is awake
+    private var finale = false
+    private var inHand = -1
+    private var hudYaw = 0f
+    private var following = false
+    private var lastTick = 0.0
+    private var lastBeat = 0L
+    private var asked: Pair<String, String?>? = null
+    /** Where each object stands, by idea. */
+    private val world = HashMap<String, Vec3>()
 
-    /** What a hand can take right now: object id to where it stands. */
-    var grabbable: Map<String, Vec3> = emptyMap()
-        private set
+    /** What a hand can take or point at right now: object id to where it stands. */
+    val grabbable: Map<String, Vec3>
+        get() = when (val s = ui.app.screen) {
+            is Screen.Exploring, is Screen.WalkTest -> world
+            is Screen.Placing -> if (s.shown) emptyMap() else world.filterKeys { it == s.current?.id }
+            else -> emptyMap()
+        }
     /** The object under an open hand; it grows a little. */
     var hover: String? = null
         set(v) { if (field != v) { field = v; sync() } }
 
     init { ui.settler = ::settle }
 
-    /** After a drag stops: move the panel to the nearest free spot if it covers another one. */
+    /** After a drag stops: move the card to the nearest free spot if it covers another one. */
     private fun settle(id: String) {
         if (ui.app.screen !is Screen.Exploring || placements.isEmpty()) return
         if (ui.seated) {
@@ -104,32 +141,127 @@ class Scene(private val ui: LociUi, private val models: Models) {
             ui.landed(base + (ui.offsets[id] ?: return))?.let { ui.setOffset(id, it - base) }
             return
         }
-        ui.setOffset(id, nudgeFree(placements, scales, ui.offsets, id))
+        ui.setOffset(id, nudgeFree(placements, CARD, ui.offsets, id))
     }
 
     fun assemble() {
         root.addChild(main)
         holders.forEach { root.addChild(it) }
-        dots.forEach { root.addChild(it); it.enabled = false }
+        dots.forEachIndexed { k, it -> root.addChild(it); it.enabled = false; it.tf().setEulerAngles(EulerAngles(k * 47f % 360, 0f, k * 71f % 360)) }
         root.addChild(heart)
         heart.enabled = false
     }
 
     /** Called after each group of models is in memory: assembles the heart and swaps the plain markers for the objects. */
     fun modelsReady(group: String) {
-        for (p in HEART_PARTS) if (p !in glows) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Glow(it) }
+        for (p in HEART_PARTS) if (p !in glows) models["heart_$p"]?.let { heart.addChild(it); glows[p] = Skin(it) }
         if (builtRoom?.let { r -> r.concepts.any { Props.file(r, it).startsWith("${group}_") } } == true) rebuild(builtRoom) // other rooms are left alone, so a drag is not interrupted
         sync()
     }
 
-    /** Every frame: the heart beats at about 70 a minute and the object being asked about turns slowly. */
-    fun tick(seconds: Double) {
+    private var recenter = false
+    private var rootAt = Vec3(0f, 0f, 0f)
+    private var rootYaw = 0f
+    /** The player becomes the middle of the room, and the first object stands straight ahead of them. */
+    private fun center(head: Head) {
+        recenter = false
+        val up = if (head.at.y > 0.5f) head.at.y - 1.5f else 0f // the emulator reports 0 for eyes it draws at 1.5 m
+        rootAt = rootAt + spin(Vec3(head.at.x, up, head.at.z), rootYaw)
+        rootYaw += head.looking; hudYaw = 0f; ui.heading = 0f
+        root.tf().set(rootAt, -rootYaw)
+        placeMain()
+    }
+    /** A movement seen from outside, in the frame of the room. */
+    fun toRoom(d: Vec3) = spin(d, -rootYaw)
+
+    /** Every frame. [head] is null while the headset does not say. */
+    fun tick(seconds: Double, head: Head?) {
+        dbgN++; val dbg0 = System.nanoTime(); if (seconds - dbgT > 2) { android.util.Log.i("LociFps", "fps ${(dbgN / (seconds - dbgT)).toInt()} work ${dbgW / dbgN / 1000}us"); dbgT = seconds; dbgN = 0; dbgW = 0 }
+        try { tick2(seconds, head) } finally { dbgW += System.nanoTime() - dbg0 }
+    }
+    private var dbgN = 0; private var dbgT = 0.0; private var dbgW = 0L
+    private fun tick2(seconds: Double, head: Head?) {
+        val dt = (seconds - lastTick).coerceIn(0.0, 0.1).toFloat(); lastTick = seconds
+        if (head != null) { if (recenter) center(head) else { ui.heading = head.looking; follow(head.looking, dt) } }
+        look()
+        if (inHand >= 0) holders[inHand].tf().let { val p = ui.carried; it.setPosition(Vector3(p.x, p.y, p.z)); it.setEulerAngles(EulerAngles(0f, facing(p), 0f)) }
         if (heart.enabled) {
-            val size = HEART_SIZE * beat(seconds)
+            val size = (if (finale) HEART_SIZE * 1.35f else HEART_SIZE) * if (alive) beat(seconds) else 1f
             heart.tf().setScaleVector(Vector3(size, size, size))
         }
-        spinning?.tf()?.setEulerAngles(EulerAngles(0f, (35 * kotlin.math.sin(seconds * 1.2)).toFloat(), 0f))
+        val room = builtRoom ?: return
+        val n = room.concepts.size
+        room.concepts.forEachIndexed { i, c ->
+            val body = bodies.getOrNull(i) ?: return@forEachIndexed
+            val p = if (c.id in awake) pose(motions[i], seconds, i * 0.37f) else Pose()
+            val k = if (finale) beat(seconds - i * 0.25 / n) * 1.06f else 1f // the beat runs round the room
+            body.tf().apply {
+                setPosition(Vector3(p.dx, p.dy, 0f)); setEulerAngles(EulerAngles(0f, p.yaw, p.roll)); setScaleVector(Vector3(p.wide * k, p.tall * k, p.wide * k))
+            }
+        }
+        flow(seconds)
+        (seconds * 70 / 60).toLong().let { if (it != lastBeat) { lastBeat = it; if (finale) Sfx.play(Sfx.Kind.BEAT, heart.takeIf { h -> h.enabled }) } }
     }
+
+    /** The panel comes along when the player turns away from it, and stays still otherwise. */
+    private fun follow(heading: Float, dt: Float) {
+        val away = turn(hudYaw, heading)
+        if (abs(away) > 18) following = true
+        if (!following) return
+        hudYaw += away * (dt * 4).coerceAtMost(1f)
+        if (abs(turn(hudYaw, heading)) < 1) following = false
+        placeMain()
+    }
+
+    private fun placeMain() {
+        // Big screens sit straight ahead. While objects stand around, the panel is above them (elevation about 24 degrees),
+        // so it never covers one.
+        val hud = builtRoom != null
+        main.tf().set(if (hud) around(hudYaw, 1.33f, 1.5f + 1.4f * 0.44f) else around(hudYaw, 1.6f, 1.45f), -hudYaw, if (hud) HUD else 1f)
+        heart.tf().setPosition(around(hudYaw - 23, if (finale) 1.45f else 1.35f, 2.0f).let { Vector3(it.x, it.y, it.z) })
+    }
+
+    /** Which object the player faces, and which way the next one is. */
+    private fun look() {
+        val s = ui.app.screen
+        if (s !is Screen.Exploring && s !is Screen.WalkTest) { ui.turning = 0; return }
+        fun off(id: String) = world[id]?.let { turn(ui.heading, heading(it)) }
+        val near = world.keys.minByOrNull { abs(off(it)!!) }?.takeIf { abs(off(it)!!) < 15 }
+        if (near != ui.facing) {
+            val first = s is Screen.Exploring && near != null && near !in ui.met
+            ui.face(near)
+            if (first) builtRoom?.let { r -> r.concepts.firstOrNull { it.id == near }?.let { c -> voice.name(r, c, markers[r.concepts.indexOf(c)]) } }
+        }
+        val next = when (s) {
+            is Screen.Exploring -> s.room.concepts.firstOrNull { it.id !in ui.met }?.id
+            is Screen.WalkTest -> s.current.id.takeIf { s.picked != null && !s.right }
+            else -> null
+        }
+        ui.turning = next?.let(::off)?.let { if (it > 22) 1 else if (it < -22) -1 else 0 } ?: 0
+    }
+
+    private fun flow(seconds: Double) {
+        streams.forEachIndexed { i, st ->
+            val a = if (st.from == null) CHEST else world[st.from]; val b = if (st.to == null) CHEST else world[st.to]
+            val on = a != null && b != null && builtRoom != null && inHand < 0 && ui.app.screen !is Screen.Placing &&
+                (if (st.from == null || st.to == null) finale else st.from in awake && st.to in awake)
+            show(i, on)
+            if (on) for (k in 0 until DOTS) {
+                val dot = dots[i * DOTS + k]
+                // the beat pushes the stream: it runs, slows, and runs again
+                val t = ((k + (seconds * 70 / 60 + (beat(seconds) - 1) * 4)) / DOTS % 1.0).toFloat()
+                val p = arcBetween(a!!, b!!, t)
+                val size = (if (finale) 1.5f else 1f) * (0.6f + 0.2f * (k % 3)) * minOf(1f, t * 8, (1 - t) * 8)
+                val v = size.coerceAtLeast(0.01f)
+                dot.tf().apply { // a flat disc, like a blood cell
+                    setPosition(Vector3(p.x, p.y + 0.03f * ((k * 7) % 5 - 2) / 2, p.z)); setScaleVector(Vector3(v, v * 0.4f, v))
+                }
+            }
+        }
+        for (i in streams.size until STREAMS) show(i, false)
+    }
+    private val shown = BooleanArray(STREAMS)
+    private fun show(i: Int, on: Boolean) { if (shown[i] != on) { shown[i] = on; for (k in 0 until DOTS) dots[i * DOTS + k].enabled = on } }
 
     private val lows = HashMap<Entity, Float>()
     /** How far under its centre an object of normal size reaches, in metres (a negative number). */
@@ -137,82 +269,93 @@ class Scene(private val ui: LociUi, private val models: Models) {
 
     private fun rebuild(room: Room?) {
         markers.forEachIndexed { i, m -> m?.let {
+            skins[i]?.set(Look.OWN)
             holders[i].removeChild(it)
-            it.getChildren().forEach { c -> if (c in objects) it.removeChild(c) } // models are loaded once and reused
+            bodies[i]?.let { b -> b.getChildren().forEach { c -> if (c in modelSkins) b.removeChild(c) } } // models are loaded once and reused
             it.destroy(true)
-        }; markers[i] = null }
-        objects.clear()
+        }; markers[i] = null; bodies[i] = null; skins[i] = null }
+        if (room !== builtRoom && room != null) recenter = true
         builtRoom = room
-        val fit = room?.let { fitToView(ui.placements(it)) }
-        placements = fit?.placements ?: emptyList()
-        scales = fit?.scales ?: emptyList()
-        room?.concepts?.forEachIndexed { i, c ->
-            if (i >= MAX_SLOTS) return@forEachIndexed
-            val model = models[Props.file(room, c)]?.also { objects += it }
-            markers[i] = buildMarker(c.marker, Pal.group(c.group), c.id, model).also {
-                holders[i].addChild(it); it.tf().set(MARKER_OFF)
-            }
+        world.clear(); asked = null
+        placements = room?.let(::layoutRoom).orEmpty()
+        room?.concepts?.take(MAX_SLOTS)?.forEachIndexed { i, c ->
+            val file = Props.file(room, c)
+            val model = models[file]
+            val body = buildBody(c.marker, Pal.group(c.group), model)
+            bodies[i] = body
+            motions[i] = motionOf(file)
+            skins[i] = if (model != null) modelSkins.getOrPut(model) { Skin(model) } else Skin(body)
+            markers[i] = buildMarker(c.id, body, model != null).also { holders[i].addChild(it) }
         }
+        val ids = room?.concepts.orEmpty().map { it.id }
+        streams = when {
+            room == null -> emptyList()
+            // The heart has a real route: in from the body, round through the lungs, out to the body. The player is the body.
+            room.id == "human_heart" && closes(room) -> ids.dropLast(1).zipWithNext { a, b -> Stream(a, b) } + Stream("aorta", null) + Stream(null, "right_atrium") + Stream("sa_node", "right_atrium")
+            else -> ids.zipWithNext { a, b -> Stream(a, b) } + if (closes(room)) listOf(Stream(ids.last(), ids.first())) else emptyList()
+        }
+        val lungs = ids.indexOf("lungs")
+        streams.forEachIndexed { i, st ->
+            val m = if (room?.id != "human_heart" || st.from == "sa_node" || !closes(room)) light else if (st.from == null || ids.indexOf(st.from) < lungs) dark else bright
+            for (k in 0 until DOTS) dots[i * DOTS + k].components.set(ModelComponent(drop, m))
+        }
+        placeMain()
     }
 
     fun sync() {
         val s = ui.app.screen
-        val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; is Screen.Placing -> s.room; else -> null }
+        val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; is Screen.Placing -> s.room; is Screen.Result -> s.room; else -> null }
         if (room !== builtRoom) rebuild(room)
         val offsets = ui.offsets
         val placing = s as? Screen.Placing
-        val testing = s is Screen.WalkTest || placing != null
+        val test = s as? Screen.WalkTest
         val back = placing?.items?.take(placing.landings.size)?.map { it.id }.orEmpty() // these stand in the room again
-        val currentId = (s as? Screen.WalkTest)?.current?.id
-        spinning = null
-        val asked = currentId.takeIf { it != lastAsked }; lastAsked = currentId
+        awake = awake(s)
+        alive = room != null && awake.size == room.concepts.size
+        finale = s is Screen.Result && alive
+        val answer = test?.takeIf { it.picked != null }?.current?.id
+        inHand = if (placing != null && !placing.shown) room!!.concepts.indexOfFirst { it.id == placing.current?.id } else -1
         heart.enabled = room?.id == "human_heart" && glows.isNotEmpty()
-        heart.tf().setPosition(Vector3(-0.53f, 2.0f, -1.24f))
-        glows.forEach { (id, g) -> g.set(id == currentId) }
+        glows.forEach { (id, g) ->
+            g.set(when {
+                id == answer || (s is Screen.Exploring && id == ui.facing) -> Look.AMBER
+                id in awake || room?.concepts?.none { it.id == id } != false -> Look.OWN
+                else -> Look.STONE
+            })
+        }
         val seated = ui.seated
-        val world = HashMap<String, Vec3>()
-        val boxes = ArrayList<Triple<Vec3, Float, Float>>() // panel centre, yaw, scale, for keeping dots off text
         holders.forEachIndexed { i, h ->
             val c = room?.concepts?.getOrNull(i)
             val p = placements.firstOrNull { it.conceptId == c?.id }
-            val inHand = placing != null && !placing.shown && placing.current?.id == c?.id
-            h.enabled = c != null && p != null && (placing == null || inHand || c.id in back)
+            h.enabled = c != null && p != null && (placing == null || i == inHand || c.id in back)
             if (c == null || p == null) return@forEachIndexed
-            val o = offsets[c.id] ?: Vec3(0f, 0f, 0f)
             val open = ui.openId == c.id
-            val scale = (if (seated) SEATED_CARD * growth(if (inHand) ui.held else p.position + o) else scales.getOrElse(placements.indexOf(p)) { 1f }) * if (open && !seated) READING else 1f
-            val near = if (open && !seated) 0.8f else 1f // an open card is taller, so it comes forward over its neighbours
-            val pos = if (inHand) ui.held else Vec3((p.position.x + o.x) * near, 1.5f + (p.position.y + o.y - 1.5f) * near, (p.position.z + o.z) * near)
-            val lift = if (seated && (open || c.id == currentId)) 0.2f * growth(pos) else 0f // a taller card must not cover its object
-            val yaw = if (seated) facing(pos) else if (inHand) 0f else p.yawDeg
-            h.tf().set(pos + Vec3(0f, lift, 0f), yaw, scale)
-            val model = models[Props.file(room, c)]
-            val grow = (if (seated) (if (c.id == currentId) 1.3f else 1f) else if (c.id == currentId) 1.8f else if (testing) 1.3f else 1f) * if (c.id == hover) 1.15f else 1f
+            val spot = if (i == inHand) ui.carried else p.position + (offsets[c.id] ?: Vec3(0f, 0f, 0f))
+            val scale = if (seated) SEATED_CARD * growth(spot) else if (open) CARD * READING else CARD
+            val near = if (open && !seated) 0.85f else 1f // an open card is taller, so it comes forward
+            val lift = if (seated && (open || c.id == answer)) 0.2f * growth(spot) else 0f // a taller card must not cover its object
+            val pos = Vec3(spot.x * near, spot.y + lift, spot.z * near)
+            h.tf().set(pos, facing(spot), scale)
+            val grow = (if (seated) 1f else GROWN) * (if (c.id == answer) 1.3f else 1f) * if (c.id == hover || c.id == ui.facing && test != null) 1.12f else 1f
             // On furniture the object keeps its place on every screen: its lowest point touches the surface.
-            val off = if (seated) Vec3(0f, (-SEAT - lift / growth(pos) - (if (model != null) lowest(model) else -0.05f) * grow) / SEATED_CARD, 0f)
-                else if (c.id == currentId || (placing?.shown == true && c.id == placing.current?.id)) ASKED_OFF else if (testing) TEST_OFF else if (model != null) OBJECT_OFF else MARKER_OFF
-            markers[i]?.tf()?.set(off, 0f, if (seated) grow / SEATED_CARD else if (open) grow / READING else grow)
-            if (c.id == currentId) spinning = markers[i]
-            if (c.id == asked) markers[i]?.let { Sfx.play(Sfx.Kind.ASK, it) }
-            boxes += Triple(pos + Vec3(0f, lift, 0f), yaw, scale)
-            world[c.id] = localToRoom(pos + Vec3(0f, lift, 0f), yaw, Vec3(off.x * scale, off.y * scale, off.z * scale))
+            val model = models[Props.file(room, c)]
+            val up = if (seated) (-SEAT - lift / growth(spot) - (if (model != null) lowest(model) else -0.05f) * grow) / SEATED_CARD else (OBJECT_UP + if (open) 0.14f else 0f) / scale
+            markers[i]?.tf()?.set(Vec3(0f, up, 0f), 0f, if (seated) grow / SEATED_CARD else grow / scale)
+            skins[i]?.set(if (c.id == answer && !test!!.right) Look.AMBER else if (c.id in awake) Look.OWN else Look.STONE)
+            if (h.enabled) world[c.id] = localToRoom(pos, facing(spot), Vec3(0f, up * scale, 0f)) else world.remove(c.id)
         }
-        grabbable = if (s is Screen.Exploring) world.toMap() else if (placing != null && !placing.shown) world.filterKeys { it == placing.current?.id } else emptyMap()
-        var d = 0
-        if (room != null && s is Screen.Exploring) {
-            for (l in room.links) {
-                val a = world[l.from]; val b = world[l.to]
-                if (a == null || b == null || d + DOTS > dots.size) continue
-                linkDots(a, b, DOTS).filter { q -> boxes.none { insidePanel(q, it.first, it.second, it.third) } }.forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z - 0.03f)); d++ }
-            }
-        }
-        if (placing?.shown == true) world[placing.current?.id]?.let { a -> // from the real spot to where the player put it
-            linkDots(a, Vec3(ui.held.x, ui.held.y + if (seated) -SEAT / 2 else TEST_OFF.y, ui.held.z), DOTS).forEach { dots[d].enabled = true; dots[d].tf().setPosition(Vector3(it.x, it.y, it.z)); d++ }
-        }
-        for (i in d until dots.size) dots[i].enabled = false
-        // Big screens sit straight ahead. During exploring/test the control/question panel has a fixed spot above the
-        // fitted panel block (elevation ~+22 deg, 1.4 m away), so it never covers a concept panel.
-        val hud = s is Screen.Exploring || s is Screen.WalkTest || placing != null
-        main.tf().set(if (hud) Vec3(0f, 1.5f + 1.4f * 0.44f, -1.33f) else Vec3(0f, 1.45f, -1.6f), 0f, if (hud) HUD else 1f)
+        speak(test)
+        placeMain()
+    }
+
+    /** The question is read once from the panel; the answer sounds from the object that is right, so the player turns to it. */
+    private fun speak(test: Screen.WalkTest?) {
+        val now = test?.let { it.current.id to it.picked }
+        if (now == asked) return
+        asked = now
+        if (test == null) { voice.hush(); return }
+        val at = markers[test.room.concepts.indexOfFirst { it.id == test.current.id }]
+        if (test.picked == null) voice.question(test.room, test.current, main)
+        else { Sfx.play(if (test.right) Sfx.Kind.CORRECT else Sfx.Kind.ASK, at); voice.reveal(test.room, test.current, at) }
     }
 }

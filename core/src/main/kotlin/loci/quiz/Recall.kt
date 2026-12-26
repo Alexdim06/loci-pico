@@ -22,11 +22,23 @@ fun carry(p: Vec3, from: Seat, to: Seat): Vec3 {
 
 /** One finished full walk: the room, where the user had put each object (x, y, z offsets) and how it went. */
 @Serializable
-data class PastWalk(val room: Room, val offsets: Map<String, List<Float>>, val score: Int, val total: Int, val at: Long, val seat: Seat? = null)
+data class PastWalk(val room: Room, val offsets: Map<String, List<Float>>, val score: Int, val total: Int, val at: Long, val seat: Seat? = null, val step: Int = 0)
 
-/** The walk to offer again: the longest-waiting one that is at least a day old, else the latest. */
+/** Days to wait after each perfect walk in a row: the longer it holds, the later it is asked again. */
+private val WAIT = listOf(1, 3, 7, 16, 35)
+val PastWalk.waitDays: Int get() = WAIT[step.coerceIn(WAIT.indices)]
+val PastWalk.due: Long get() = at + waitDays * DAY_MS
+
+/** The step for a walk finished [now] after [last]. Repeating a room before its day does not count as remembering longer. */
+fun nextStep(last: PastWalk?, perfect: Boolean, now: Long): Int = when {
+    last == null || !perfect -> 0
+    now < last.due -> last.step
+    else -> (last.step + 1).coerceAtMost(WAIT.lastIndex)
+}
+
+/** The walk to offer again: the one that is due the longest, else the latest. */
 fun nextRecall(walks: Collection<PastWalk>, now: Long): PastWalk? =
-    walks.filter { now - it.at >= DAY_MS }.minByOrNull { it.at } ?: walks.maxByOrNull { it.at }
+    walks.filter { now >= it.due }.minByOrNull { it.due } ?: walks.maxByOrNull { it.at }
 
 /** "7 / 9, yesterday". A clock set back counts as just now. */
 fun pastScore(w: PastWalk, now: Long): String {

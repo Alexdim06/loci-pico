@@ -18,12 +18,13 @@ import androidx.compose.ui.platform.LocalDensity
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
+import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import loci.ai.DemoRooms
+import loci.flow.AppEvent
 import loci.flow.Screen
-import com.pico.spatial.core.ecs.TransformComponent
-import com.pico.spatial.core.math.Vector3
+import loci.layout.Vec3
 
 private const val MAIN_ID = "main"
 
@@ -34,7 +35,7 @@ fun HomeStage() {
     val conv = LocalPhysicalLengthConverter.current
     val ui = LociUi.get(context)
     val models = remember { Models(context) }
-    val scene = remember { Scene(ui, models) }
+    val scene = remember { Scene(ui, models, Voice(context)) }
     LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id }) { models.load(group); scene.modelsReady(group) } }
     val hands = remember { Hands() }
     // Asked for only when the player taps "Use my hands"; an earlier yes counts.
@@ -52,8 +53,10 @@ fun HomeStage() {
             else -> {}
         }
     }
+    DisposableEffect(Unit) { hands.watchHead(); onDispose { hands.stopHead() } }
     var lastDrag = 0L
     fun drag(id: String, dx: Float, dy: Float, dz: Float) {
+        if (ui.app.screen is Screen.WalkTest) return
         val now = System.currentTimeMillis()
         if (now - lastDrag > 700) Sfx.play(Sfx.Kind.GRAB)
         lastDrag = now
@@ -61,23 +64,32 @@ fun HomeStage() {
     }
     LaunchedEffect(Unit) {
         while (true) withFrameNanos {
-            scene.tick(it / 1e9)
-            if (ui.hands == HandsState.ON) scene.hover = hands.step(scene.root, scene.grabbable) { id, d -> drag(id, d.x, d.y, d.z) }
+            scene.tick(it / 1e9, hands.head(scene.root))
+            if (ui.hands == HandsState.ON) {
+                scene.hover = hands.step(scene.root, scene.grabbable) { id, d -> drag(id, d.x, d.y, d.z) }
+                hands.held?.let { id -> ui.dispatch(AppEvent.Pick(id)) }
+            }
         }
     }
 
     SpatialView(
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            detectSpatialTapGesture(context, TargetEntity.any { it.getName().startsWith(MARKER_ID) }) { v ->
+                val id = v.targetEntity?.getName()?.removePrefix(MARKER_ID) ?: return@detectSpatialTapGesture
+                if (hands.held != null) return@detectSpatialTapGesture
+                if (ui.app.screen is Screen.WalkTest) ui.dispatch(AppEvent.Pick(id)) else ui.open(id)
+            }
+        }.pointerInput(Unit) {
             detectSpatialDragGesture(
                 context = context,
                 targetedToEntity = TargetEntity.any { it.getName().startsWith(MARKER_ID) },
             ) { v ->
                 val name = v.targetEntity?.getName() ?: return@detectSpatialDragGesture
                 val placing = (ui.app.screen as? Screen.Placing)?.takeIf { !it.shown }
-                if (hands.holding || (ui.app.screen !is Screen.Exploring && placing == null)) return@detectSpatialDragGesture
+                if (hands.held != null || (ui.app.screen !is Screen.Exploring && placing == null)) return@detectSpatialDragGesture
                 fun m(px: Float) = with(density) { conv.dpToLength(px.toDp(), LengthUnit.Meters) }
                 val d = v.dragAmount
-                drag(name.removePrefix(MARKER_ID), m(d.x), -m(d.y), m(d.z))
+                scene.toRoom(Vec3(m(d.x), -m(d.y), m(d.z))).let { drag(name.removePrefix(MARKER_ID), it.x, it.y, it.z) }
             }
         },
         attachments = {
@@ -102,10 +114,11 @@ private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val room = when (s) { is Screen.Exploring -> s.room; is Screen.WalkTest -> s.room; is Screen.Placing -> s.room; else -> null }
     val c = room?.concepts?.getOrNull(i)
     val test = s as? Screen.WalkTest
-    // Walk test: only the object stays in its place. Its name would give the answer away.
-    val hidden = s is Screen.Placing && !(s.shown && s.current?.id == c?.id)
-    if (c == null || hidden || (test != null && test.current.id != c.id)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
-    ConceptPanel(c, asked = test != null, revealed = ui.revealed, hasObject = loci.model.Props.file(room, c) in models, open = ui.openId == c.id, titleOnly = ui.seated && test == null && s is Screen.Exploring && ui.openId != c.id) {
-        if (s is Screen.Exploring) ui.openId = if (ui.openId == c.id) null else c.id
-    }
+    if (c == null || room == null) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
+    val near = ui.facing == c.id || ui.openId == c.id
+    val told = (test?.picked != null && test.current.id == c.id) || (s is Screen.Placing && s.shown && s.current?.id == c.id)
+    // In the test only the stone stays. Its name would give the answer away, unless there is no object to recognise.
+    val bare = loci.model.Props.file(room, c) !in models
+    if (s !is Screen.Exploring && !told && !(test != null && bare)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
+    ConceptPanel(c, told = told, name = told || s is Screen.Exploring, image = near || told || bare, open = ui.openId == c.id) { if (s is Screen.Exploring) ui.open(c.id) }
 }

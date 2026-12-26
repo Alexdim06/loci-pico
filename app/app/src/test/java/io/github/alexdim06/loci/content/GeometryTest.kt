@@ -6,13 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class GeometryTest {
-    @Test fun dotsAreEvenlySpacedBetweenEndpoints() {
-        val d = linkDots(Vec3(0f, 0f, 0f), Vec3(7f, 0f, 0f), 6)
-        assertEquals(6, d.size)
-        assertEquals(1f, d.first().x, 1e-5f)
-        assertEquals(6f, d.last().x, 1e-5f)
-    }
-
     @Test fun yawZeroKeepsOffsetAndYaw90SwapsAxes() {
         val p = Vec3(1f, 2f, -3f)
         val a = localToRoom(p, 0f, Vec3(0.5f, 0.1f, 0f))
@@ -20,39 +13,24 @@ class GeometryTest {
         val b = localToRoom(p, 90f, Vec3(0.5f, 0f, 0f))
         assertEquals(1f, b.x, 1e-5f); assertEquals(-3.5f, b.z, 1e-5f)
     }
-
-    @Test fun fitKeepsEveryDemoRoomInsideTheViewCone() {
-        for (room in loci.ai.DemoRooms.all) {
-            val fit = fitToView(loci.layout.layoutRoom(room))
-            assertEquals(room.concepts.size, fit.placements.size)
-            for (p in fit.placements) {
-                val el = Math.toDegrees(kotlin.math.atan2((p.position.y - 1.5f).toDouble(), kotlin.math.hypot(p.position.x.toDouble(), p.position.z.toDouble())))
-                assert(el < 12 && el > -25) { "${room.id} elevation $el" }
-                assert(kotlin.math.abs(Math.toDegrees(kotlin.math.atan2(p.position.x.toDouble(), -p.position.z.toDouble()))) <= 33) { room.id }
-            }
-        }
-    }
-
-    @Test fun noTwoPanelsOverlapInAnyDemoRoom() {
-        for (room in loci.ai.DemoRooms.all) {
-            val fit = fitToView(loci.layout.layoutRoom(room))
-            assert(!overlaps(fit.placements, fit.scales)) { "${room.id} overlaps; min scale ${fit.scales.min()}" }
-            println("${room.id}: scale ${fit.scales.min()}..${fit.scales.max()}")
-        }
-    }
 }
 
 class NudgeTest {
-    @Test fun droppedPanelIsPushedOffTheOneItCovers() {
-        for (room in loci.ai.DemoRooms.all) {
-            val fit = fitToView(loci.layout.layoutRoom(room))
-            val ps = fit.placements
-            val a = ps[0]; val b = ps[1]
-            // drop panel 0 exactly onto panel 1
-            val onto = Vec3(b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z)
-            val off = nudgeFree(ps, fit.scales, mapOf(a.conceptId to onto), a.conceptId)
-            val moved = ps.mapIndexed { i, p -> if (i == 0) loci.layout.Placement(p.conceptId, Vec3(p.position.x + off.x, p.position.y + off.y, p.position.z + off.z), p.yawDeg) else p }
-            assert(!overlaps(moved, fit.scales)) { "${room.id}: still overlapping after nudge" }
+    @Test fun droppedObjectIsPushedOffTheOneItCovers() {
+        for (room in loci.ai.DemoRooms.all) for (to in listOf(1, room.concepts.lastIndex)) {
+            val ps = loci.layout.layoutRoom(room)
+            val onto = ps[to].position - ps[0].position // onto the one to its right, then across the seam to its left
+            val off = nudgeFree(ps, 0.8f, mapOf(ps[0].conceptId to onto), ps[0].conceptId)
+            val moved = ps[0].position + off
+            assertTrue(ps.drop(1).none { panelsOverlap(moved, 0.8f, it.position, 0.8f) }, "${room.id}: still overlapping")
+        }
+    }
+
+    @Test fun anAwakeObjectMovesButStaysInItsPlace() {
+        for (m in Motion.entries) {
+            val ps = (0..600).map { pose(m, it / 30.0, 0.3f) }
+            assertTrue(ps.toSet().size > 100, "$m stands still")
+            assertTrue(ps.all { kotlin.math.abs(it.dx) <= 0.13f && it.dy in -0.02f..0.07f && it.wide in 0.95f..1.2f && it.tall in 0.9f..1.05f }, "$m")
         }
     }
 

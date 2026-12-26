@@ -13,13 +13,15 @@ sealed interface Screen {
     data class Exploring(val room: Room, val movedCount: Int = 0) : Screen
     data class WalkTest(
         val room: Room,
-        val questions: List<Concept>, // already in walk order, supplied by the caller
+        val questions: List<Concept>, // shuffled by the caller, so the next answer is not simply the next object
         val index: Int = 0,
         val correct: Int = 0,
         val missed: List<Concept> = emptyList(),
         val before: String? = null, // last score, when an old room is walked again from memory
+        val picked: String? = null, // the object the player pointed at; empty when they asked to be shown
     ) : Screen {
         val current: Concept get() = questions[index]
+        val right: Boolean get() = picked == current.id
     }
     /** "Where was it?": the room is empty and the player puts the objects back one by one. No [current] = finished. */
     data class Placing(val room: Room, val items: List<Concept>, val landings: List<Landing> = emptyList(), val shown: Boolean = false) : Screen {
@@ -27,6 +29,18 @@ sealed interface Screen {
         val current: Concept? get() = items.getOrNull(index)
     }
     data class Result(val room: Room, val score: Int, val total: Int, val missed: List<Concept>, val before: String? = null) : Screen
+}
+
+/** The objects that are awake; the rest stand as stone until the player knows them. Everything is awake outside the test. */
+fun awake(s: Screen): Set<String> {
+    fun Room.without(asleep: List<Concept>) = concepts.map { it.id }.toSet() - asleep.map { it.id }.toSet()
+    return when (s) {
+        is Screen.Exploring -> s.room.without(emptyList())
+        is Screen.WalkTest -> s.room.without(s.missed + s.questions.drop(s.index + if (s.right) 1 else 0))
+        is Screen.Placing -> s.room.without(emptyList())
+        is Screen.Result -> s.room.without(s.missed)
+        else -> emptySet()
+    }
 }
 
 /** [notice] is a one-shot toast; it is cleared by the next transition. */
@@ -49,7 +63,8 @@ sealed interface AppEvent {
     data class StartTest(val questions: List<Concept>) : AppEvent
     /** Walk a saved room again straight from the pick screen: no names, only the objects where they were left. */
     data class WalkAgain(val room: Room, val questions: List<Concept>, val before: String) : AppEvent
-    data class Answer(val correct: Boolean) : AppEvent
+    /** The player points at an object to answer; an empty [id] means "show me". [Next] then goes on. */
+    data class Pick(val id: String) : AppEvent
     data class StartPlacing(val items: List<Concept>) : AppEvent
     data class Placed(val landing: Landing) : AppEvent
     data object RetryMissed : AppEvent
@@ -67,6 +82,12 @@ fun reduce(state: AppState, event: AppEvent): AppState {
         AppEvent.Next -> when (s) {
             is Screen.Welcome -> go(if (s.step >= 2) Screen.Pick else Screen.Welcome(s.step + 1))
             is Screen.Placing -> if (s.shown) go(s.copy(shown = false)) else state
+            is Screen.WalkTest -> if (s.picked == null) state else {
+                val correct = s.correct + if (s.right) 1 else 0
+                val missed = if (s.right) s.missed else s.missed + s.current
+                if (s.index + 1 < s.questions.size) go(s.copy(index = s.index + 1, correct = correct, missed = missed, picked = null))
+                else go(Screen.Result(s.room, correct, s.questions.size, missed, s.before))
+            }
             else -> state
         }
         AppEvent.Skip -> if (s is Screen.Welcome) go(Screen.Pick) else state
@@ -88,12 +109,7 @@ fun reduce(state: AppState, event: AppEvent): AppState {
             if (s is Screen.Exploring && event.questions.isNotEmpty()) go(Screen.WalkTest(s.room, event.questions)) else state
         is AppEvent.WalkAgain ->
             if (s == Screen.Pick && event.questions.isNotEmpty()) go(Screen.WalkTest(event.room, event.questions, before = event.before)) else state
-        is AppEvent.Answer -> if (s !is Screen.WalkTest) state else {
-            val correct = s.correct + if (event.correct) 1 else 0
-            val missed = if (event.correct) s.missed else s.missed + s.current
-            if (s.index + 1 < s.questions.size) go(s.copy(index = s.index + 1, correct = correct, missed = missed))
-            else go(Screen.Result(s.room, correct, s.questions.size, missed, s.before))
-        }
+        is AppEvent.Pick -> if (s is Screen.WalkTest && s.picked == null) go(s.copy(picked = event.id)) else state
         is AppEvent.StartPlacing ->
             if (s is Screen.Result && event.items.isNotEmpty()) go(Screen.Placing(s.room, event.items)) else state
         is AppEvent.Placed ->

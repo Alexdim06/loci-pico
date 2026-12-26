@@ -12,15 +12,9 @@ import loci.flow.AppState
 import loci.flow.Screen
 import loci.flow.Strings
 import loci.flow.reduce
-import loci.layout.layoutRoom
 import loci.model.Concept
 import loci.model.Room
 import loci.model.validateRoom
-import loci.quiz.walkOrder
-import kotlin.math.abs
-import kotlin.math.atan
-import kotlin.math.atan2
-import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,42 +24,10 @@ import kotlin.test.assertTrue
 
 /** QA regression tests: one per round-0 finding, asserting the FIXED behaviour (see qa/QA-REPORT.md). */
 class QaRound0Test {
-    private fun deg(r: Double) = Math.toDegrees(r)
-
-    // H2/H3: no panel's angular rectangle overlaps another's; seated limits; outer ring readable.
-    @Test fun layoutNoOcclusionSeatedReadable() {
-        val report = StringBuilder()
-        for (room in DemoRooms.all) {
-            val ps = layoutRoom(room)
-            assertEquals(room.concepts.map { it.id }.toSet(), ps.map { it.conceptId }.toSet())
-            data class Box(val id: String, val r: Double, val az0: Double, val az1: Double, val el0: Double, val el1: Double)
-            val boxes = ps.map { p ->
-                val r = hypot(p.position.x, p.position.z).toDouble()
-                val az = deg(atan2(p.position.x, -p.position.z).toDouble())
-                val half = deg(atan(0.35 / r))
-                val dy = p.position.y - 1.5
-                Box(p.conceptId, r, az - half, az + half, deg(atan((dy - 0.225) / r)), deg(atan((dy + 0.225) / r)))
-            }
-            for (a in boxes) for (b in boxes) if (a !== b) {
-                val overlap = a.az0 < b.az1 && b.az0 < a.az1 && a.el0 < b.el1 && b.el0 < a.el1
-                assertFalse(overlap, "${room.id}: ${a.id} overlaps ${b.id}")
-            }
-            val maxYaw = boxes.maxOf { maxOf(abs(it.az0), abs(it.az1)) }
-            val maxR = boxes.maxOf { it.r }
-            val up = boxes.maxOf { it.el1 }; val down = boxes.minOf { it.el0 }
-            report.appendLine("${room.id}: maxEdgeYaw=${"%.0f".format(maxYaw)} maxR=${"%.2f".format(maxR)} el=${"%.0f".format(down)}..${"%.0f".format(up)}")
-            assertTrue(boxes.all { abs((it.az0 + it.az1) / 2) <= 60.5 }, "${room.id}: centre beyond ±60°")
-            assertTrue(maxR <= 2.01, "${room.id}: maxR=$maxR")
-            assertTrue(up <= 25 && down >= -35, "${room.id}: vertical range $down..$up")
-        }
-        println(report)
-    }
-
     // M7: heart mnemonics no longer claim a left/right side that the layout contradicts.
     @Test fun heartMnemonicsHaveNoSideClaims() {
         val heart = DemoRooms.all.first { it.id == "human_heart" }
         assertTrue(heart.concepts.none { Regex("on your (left|right)").containsMatchIn(it.mnemonic) })
-        println("walk order heart: " + walkOrder(heart, layoutRoom(heart)).map { it.id })
     }
 
     // M6: no third-party brands in demo content.
@@ -153,10 +115,9 @@ class QaRound0Test {
     @Test fun offlineHappyPathAllDemoRooms() {
         for (room in DemoRooms.all) {
             assertTrue(validateRoom(room).isEmpty(), "${room.id}: ${validateRoom(room)}")
-            val qs = walkOrder(room, layoutRoom(room))
-            assertEquals(room.concepts.toSet(), qs.toSet())
+            val qs = room.concepts
             var s = listOf(Skip, PickDemo(room), PanelMoved, StartTest(qs)).fold(AppState(), ::reduce)
-            qs.forEachIndexed { i, _ -> s = reduce(s, Answer(i % 2 == 0)) }
+            qs.forEachIndexed { i, q -> s = reduce(reduce(s, Pick(if (i % 2 == 0) q.id else "")), Next) }
             val res = assertIs<Screen.Result>(s.screen)
             assertEquals(qs.size, res.total)
             assertEquals((qs.size + 1) / 2, res.score)

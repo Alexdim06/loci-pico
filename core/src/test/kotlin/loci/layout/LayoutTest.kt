@@ -5,8 +5,6 @@ import loci.model.Concept
 import loci.model.Link
 import loci.model.Room
 import kotlin.math.abs
-import kotlin.math.atan
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -19,67 +17,43 @@ fun concept(id: String, group: Int = 0) = Concept(id, id, "s", "m", "cube", grou
 fun room(concepts: List<Concept>, links: List<Link> = emptyList()) = Room("r", "R", "t", concepts, links)
 
 class LayoutTest {
-    private val cfg = LayoutConfig()
-    private val mixed = room((0 until 4).map { concept("g0_$it") } + (0 until 5).map { concept("g1_$it", 1) } + listOf(concept("g3", 3)))
-    private val twelve = room((0 until 12).map { concept("c$it") })
-    private val rooms = DemoRooms.all + mixed + twelve + room((0 until 12).map { concept("o$it", 2) })
+    private val rooms = DemoRooms.all + DemoRooms.taste + (3..12).map { n -> room((0 until n).map { concept("c$it") }) }
 
-    private fun radius(p: Placement) = hypot(p.position.x, p.position.z)
-    private fun azimuthDeg(p: Placement) = Math.toDegrees(atan2(p.position.x, -p.position.z).toDouble())
-    private fun elevDeg(y: Float, r: Float) = Math.toDegrees(atan(((y - cfg.eyeHeight) / r).toDouble()))
-
-    @Test fun demoRoomsLoaded() = assertEquals(6, DemoRooms.all.size)
-
-    @Test fun everyConceptPlacedOnce() = rooms.forEach { r ->
-        assertEquals(r.concepts.map { it.id }.sorted(), layoutRoom(r).map { it.conceptId }.sorted())
+    @Test fun everyIdeaStandsOnceInItsOrderStartingAhead() = rooms.forEach { r ->
+        val ps = layoutRoom(r)
+        assertEquals(r.concepts.map { it.id }, ps.map { it.conceptId })
+        if (closes(r)) assertEquals(0f, heading(ps[0].position), 1e-3f)
     }
 
-    // Panels as seen from the eye: angular rectangles must not intersect (covers overlap and occlusion).
-    @Test fun noOcclusionOrOverlap() = rooms.forEach { room ->
-        val p = layoutRoom(room)
-        for (i in p.indices) for (j in i + 1 until p.size) {
-            val a = p[i]; val b = p[j]
-            val ra = radius(a); val rb = radius(b)
-            val azGap = abs(azimuthDeg(a) - azimuthDeg(b))
-            val azHalf = Math.toDegrees(atan(cfg.panelWidth / 2.0 / ra) + atan(cfg.panelWidth / 2.0 / rb))
-            val h = cfg.panelHeight / 2
-            val elOverlap = elevDeg(a.position.y - h, ra) < elevDeg(b.position.y + h, rb) &&
-                elevDeg(b.position.y - h, rb) < elevDeg(a.position.y + h, ra)
-            assertTrue(azGap >= azHalf || !elOverlap, "${room.id}: ${a.conceptId} hides/overlaps ${b.conceptId}")
-        }
+    /** Cards are 0.56 m wide on the ring, so neighbours need more than that between them. */
+    @Test fun neighboursNeverTouch() = rooms.forEach { r ->
+        val ps = layoutRoom(r)
+        for (a in ps) for (b in ps) if (a !== b)
+            assertTrue(hypot(a.position.x - b.position.x, a.position.z - b.position.z) > 0.65f, "${r.id} ${a.conceptId} ${b.conceptId}")
     }
 
-    @Test fun seatedArcAndDistance() = rooms.forEach { room ->
-        layoutRoom(room).forEach {
-            assertTrue(abs(azimuthDeg(it)) <= 60.0 + 1e-3, "${it.conceptId} at ${azimuthDeg(it)}")
-            assertTrue(radius(it) in 1.2f..2.0f + 1e-4f, "${it.conceptId} at ${radius(it)} m")
-            assertTrue(it.position.y in 0.5f..2.3f, "${it.conceptId} y=${it.position.y}")
-        }
+    @Test fun fewObjectsStayInFrontAndManyCloseTheCircle() {
+        assertTrue(layoutRoom(DemoRooms.taste).all { abs(heading(it.position)) <= 36.1f })
+        val heart = layoutRoom(DemoRooms.all.first { it.id == "human_heart" })
+        assertEquals(40f, turn(heading(heart.last().position), heading(heart.first().position)), 1e-2f)
     }
 
-    @Test fun deterministic() = assertEquals(layoutRoom(mixed), layoutRoom(mixed))
-
-    @Test fun fullRingSpillsOutward() {
-        val radii = layoutRoom(twelve).map { (radius(it) * 100).toInt() }
-        assertEquals(listOf(130, 165, 200), radii.distinct().sorted())
-    }
-
-    @Test fun outermostRingAddsHeightTierNotDistance() {
-        val p = layoutRoom(room((0 until 12).map { concept("c$it", 2) }))
-        assertEquals(1, p.map { (radius(it) * 100).toInt() }.toSet().size, "same ring")
-        assertTrue(p.map { it.position.y }.toSet().size > 1, "extra height tiers")
-    }
-
-    @Test fun yawFacesOrigin() = layoutRoom(mixed).forEach {
+    @Test fun yawFacesThePlayer() = rooms.forEach { r -> layoutRoom(r).forEach {
         val yaw = Math.toRadians(it.yawDeg.toDouble())
-        val dot = (sin(yaw) * -it.position.x + cos(yaw) * -it.position.z) / radius(it)
-        assertTrue(dot > 0.999, "${it.conceptId} dot=$dot")
+        assertTrue((sin(yaw) * -it.position.x + cos(yaw) * -it.position.z) / RING_RADIUS > 0.999, it.conceptId)
+    } }
+
+    @Test fun turnTakesTheShortWay() {
+        assertEquals(20f, turn(350f, 10f), 1e-3f)
+        assertEquals(-20f, turn(10f, -10f), 1e-3f)
+        assertEquals(-20f, turn(-170f, 170f), 1e-3f)
+        assertEquals(90f, heading(Vec3(1f, 0f, 0f)), 1e-3f)
     }
 
-    @Test fun linkedConceptsAdjacent() {
-        val r = room(listOf(concept("a"), concept("b"), concept("c")), listOf(Link("a", "c")))
-        assertEquals(listOf("a", "c", "b"), layoutRoom(r).map { it.conceptId })
+    @Test fun theStreamGoesRoundThePlayerNotThroughThem() {
+        val a = around(170f, 1.75f, 1f); val b = around(-120f, 1.75f, 2f)
+        for (i in 0..10) arcBetween(a, b, i / 10f).let { assertEquals(1.75f, hypot(it.x, it.z), 1e-3f) }
+        val end = arcBetween(a, b, 1f)
+        assertEquals(b.x, end.x, 1e-3f); assertEquals(b.y, end.y, 1e-3f); assertEquals(b.z, end.z, 1e-3f)
     }
-
-    @Test fun emptyRoom() = assertEquals(emptyList(), layoutRoom(room(emptyList())))
 }
