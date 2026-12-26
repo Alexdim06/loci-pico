@@ -4,14 +4,20 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![PICO Spatial SDK](https://img.shields.io/badge/PICO%20Spatial%20SDK-6.3.4-1f6feb)
-![Tests](https://img.shields.io/badge/core%20tests-94%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/core%20tests-88%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **The tricycle is the tricuspid valve. The bishop's hat is the mitral valve. Now try to forget them.**
 
-Strange Room is a memory-palace app for PICO headsets. The memory technique behind it is called the method of loci, which is why the code and the package are named `loci`. Choose a topic and a set of odd little 3D objects appears in front of you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Drag each object to a spot you will remember. Then walk the test: the text disappears, the objects stay where you put them, and you mark yourself whether you knew each one. Last comes **Where was it?** The room empties, you get one object back at a time and put it where you remember it, and the app shows how many centimetres you were off, seen from your seat (sideways and up or down; depth does not count). In the Human Heart room a beating heart stands beside you, and the part in question lights up.
+Strange Room is a memory-palace app for PICO headsets. The memory technique behind it is called the method of loci, which is why the code and the package are named `loci`. Choose a topic and a ring of odd 3D objects appears all around you, one for each idea: a bouncer swallowing a virus for innate immunity, a karate chop splitting a water drop for photolysis. Look at one and it says its name. Drag it to a spot you will remember.
 
-**Then come back tomorrow.** Strange Room keeps the room exactly as you left it. One button puts every object back in its place, without names, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now. You mark that score yourself; "Where was it?" is the part the app measures.
+**Then everything turns to stone.** A question comes up, and you answer it with your body: turn to the object that holds the answer and point at it. If you are right, it comes back to life. If you are wrong, an arrow turns you to the right one, and it stays stone until you get it.
+
+**In the Human Heart room, the heart has stopped.** Each right answer brings one part of it back. Wake all nine and it beats again: dark blood leaves you for the right atrium, goes round through the lungs and comes back to you bright red. You are the body in this circle.
+
+Last comes **Where was it?** The room empties and one object at a time follows your eyes. Turn to the place where it stood and leave it there. The app shows how many centimetres you were off, seen from your seat (sideways and up or down; depth does not count).
+
+**Then come back tomorrow.** Strange Room keeps the room exactly as you left it. One button puts every object back in its place, in stone, and starts the test again. At the end you see both scores side by side: 7 / 9 a day ago, 8 / 9 now. Get everything right and the next walk waits longer: 1, 3, 7, 16, then 35 days. Miss one and it is tomorrow again.
 
 Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emulator.
 
@@ -23,15 +29,15 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 
 <p align="center"><img src="docs/img/where.png" alt="Where was it: the traveller put back 11 cm from its real spot in an empty room" width="560"></p>
 
-1. Download `strange-room-1.5.apk` (35 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
-2. Install it in the PICO emulator, or on a device: `pico-cli app install strange-room-1.5.apk`.
+1. Download `strange-room-1.6.apk` (43 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
+2. Install it in the PICO emulator, or on a device: `pico-cli app install strange-room-1.6.apk`.
 3. Launch **Strange Room** and press **Try it in a minute**: three objects, the test, and "Where was it?". Or step through the three cards and choose a full room.
 
 Judging? [JUDGES.md](JUDGES.md) is a three-minute path with the proof for each claim.
 
 Optional: **Use my hands** asks for the hand tracking permission. Then you can pinch an object where you see it, even across the room, and it follows your fingers. We tried it in the emulator with a simulated hand, not yet with a real one. Look and pinch works without it.
 
-Optional: **Use my furniture** asks for the room permission. The objects then leave the air and stand on your own bed, table and shelves; drag one and it lands on whatever is under it. The app keeps a mark of the room, so after a restart they are back on the same furniture, and in the test the asked object plays its sound from where it stands. Tried in two virtual rooms of the emulator, not yet in a real one.
+Optional: **Use my furniture** asks for the room permission. The objects then leave the air and stand on your own bed, table and shelves; drag one and it lands on whatever is under it. The app keeps a mark of the room, so after a restart they are back on the same furniture. Tried in two virtual rooms of the emulator, not yet in a real one.
 
 ## Any topic, furnished by a model
 
@@ -53,15 +59,15 @@ flowchart LR
   G -->|optional own key| L[Groq / Gemini free tier]
   D --> R[Room model + validator]
   L --> R
-  R --> Y[Spatial layout: rings in front of you]
-  Y --> S[Spatial scene: panels, markers, links]
-  S --> Q[Walk-through quiz]
+  R --> Y[Spatial layout: a ring around you]
+  Y --> S[Spatial scene: objects, panels, blood]
+  S --> Q[Test: point at the answer]
   F[App flow reducer] --- S
   F --- Q
 ```
 
-- `core/` is pure Kotlin (no Android): room model and validator, layout, walk order, app-flow reducer, room generator with cache, rate limit and fallback. It has 94 unit tests.
-- `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a beating heart whose parts light up, drag gestures, synthesized sound effects.
+- `core/` is pure Kotlin (no Android): room model and validator, layout, app-flow reducer, the days between walks, room generator with cache, rate limit and fallback. It has 88 unit tests.
+- `app/` is the PICO Spatial SDK app: Compose panels attached to a `SpatialView`, 3D memory objects, a heart that comes back part by part, drag gestures, synthesized sound effects and spoken names.
 
 ## Build and run locally
 
@@ -79,6 +85,8 @@ Install and launch with `pico-cli app install` / `pico-cli app launch` (set `PIC
 
 ## Why a memory palace in a headset
 
+On a flat screen every answer is in the same place: in front of you. Here the third idea is behind your left shoulder, and you have to turn to it. That is the whole point of the method of loci, and the test only accepts it that way.
+
 - Krokos, Plaisant and Varshney found better recall of faces placed in a virtual palace with a headset than on a desktop screen ([Virtual Reality, 2018](https://doi.org/10.1007/s10055-018-0346-3)).
 - Legge and colleagues found that a virtual room worked as well as a familiar real one for the method of loci ([Acta Psychologica, 2012](https://doi.org/10.1016/j.actpsy.2012.09.002)).
 
@@ -86,8 +94,9 @@ These studies support the method, not Strange Room itself. Strange Room has been
 
 ## Quality
 
-- 107 passing unit tests: 94 for the core, 13 for the app (geometry, layout fit, saved state, a model for every idea).
+- 99 passing unit tests: 88 for the core, 11 for the app (geometry, saved state, a model for every idea).
 - All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
+- The voice is synthetic: [`tools/make_voices.py`](tools/make_voices.py) recorded the 54 names and questions once, offline, with the open model Qwen3-TTS. **Voice off** silences it. Rooms made by a model have no spoken names.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.
 

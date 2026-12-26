@@ -40,6 +40,7 @@ private const val HUD = 0.68f
 private const val READING = 1.3f                   // an open card is for reading, so it grows
 private const val OBJECT_UP = 0.46f                // the object floats this far above the middle of its card
 private const val GROWN = 1.7f                     // and is this much larger in the ring than on furniture
+private val BEFORE_LUNGS = setOf(null, "right_atrium", "tricuspid", "right_ventricle") // the blood is dark until it has been there
 private val CHEST = Vec3(0f, 1.0f, -0.45f)         // where the blood reaches the player
 
 private fun TransformComponent.set(p: Vec3, yaw: Float = 0f, scale: Float = 1f) {
@@ -159,7 +160,9 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         sync()
     }
 
-    private var recenter = false
+    /** True until the first look at the head after a room opens. */
+    var recenter = false
+        private set
     private var rootAt = Vec3(0f, 0f, 0f)
     private var rootYaw = 0f
     /** The player becomes the middle of the room, and the first object stands straight ahead of them. */
@@ -171,19 +174,11 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         root.tf().set(rootAt, -rootYaw)
         placeMain()
     }
-    /** A movement seen from outside, in the frame of the room. */
-    fun toRoom(d: Vec3) = spin(d, -rootYaw)
-
     /** Every frame. [head] is null while the headset does not say. */
     fun tick(seconds: Double, head: Head?) {
-        dbgN++; val dbg0 = System.nanoTime(); if (seconds - dbgT > 2) { android.util.Log.i("LociFps", "fps ${(dbgN / (seconds - dbgT)).toInt()} work ${dbgW / dbgN / 1000}us"); dbgT = seconds; dbgN = 0; dbgW = 0 }
-        try { tick2(seconds, head) } finally { dbgW += System.nanoTime() - dbg0 }
-    }
-    private var dbgN = 0; private var dbgT = 0.0; private var dbgW = 0L
-    private fun tick2(seconds: Double, head: Head?) {
         val dt = (seconds - lastTick).coerceIn(0.0, 0.1).toFloat(); lastTick = seconds
         if (head != null) { if (recenter) center(head) else { ui.heading = head.looking; follow(head.looking, dt) } }
-        look()
+        look(seconds)
         if (inHand >= 0) holders[inHand].tf().let { val p = ui.carried; it.setPosition(Vector3(p.x, p.y, p.z)); it.setEulerAngles(EulerAngles(0f, facing(p), 0f)) }
         if (heart.enabled) {
             val size = (if (finale) HEART_SIZE * 1.35f else HEART_SIZE) * if (alive) beat(seconds) else 1f
@@ -200,7 +195,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             }
         }
         flow(seconds)
-        (seconds * 70 / 60).toLong().let { if (it != lastBeat) { lastBeat = it; if (finale) Sfx.play(Sfx.Kind.BEAT, heart.takeIf { h -> h.enabled }) } }
+        (seconds * 70 / 60).toLong().let { if (it != lastBeat) { lastBeat = it; if (finale) Sfx.play(Sfx.Kind.BEAT) } } // from everywhere: the player is inside it
     }
 
     /** The panel comes along when the player turns away from it, and stays still otherwise. */
@@ -222,12 +217,14 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     }
 
     /** Which object the player faces, and which way the next one is. */
-    private fun look() {
+    private var glanced: String? = null
+    private var glancedAt = 0.0
+    private fun look(seconds: Double) {
         val s = ui.app.screen
-        if (s !is Screen.Exploring && s !is Screen.WalkTest) { ui.turning = 0; return }
         fun off(id: String) = world[id]?.let { turn(ui.heading, heading(it)) }
-        val near = world.keys.minByOrNull { abs(off(it)!!) }?.takeIf { abs(off(it)!!) < 15 }
-        if (near != ui.facing) {
+        val near = if (s !is Screen.Exploring && s !is Screen.WalkTest) null else world.keys.minByOrNull { abs(off(it)!!) }?.takeIf { abs(off(it)!!) < 15 }
+        if (near != glanced) { glanced = near; glancedAt = seconds }
+        if (near != ui.facing && seconds - glancedAt > 0.3) { // passing by does not count as looking
             val first = s is Screen.Exploring && near != null && near !in ui.met
             ui.face(near)
             if (first) builtRoom?.let { r -> r.concepts.firstOrNull { it.id == near }?.let { c -> voice.name(r, c, markers[r.concepts.indexOf(c)]) } }
@@ -235,6 +232,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         val next = when (s) {
             is Screen.Exploring -> s.room.concepts.firstOrNull { it.id !in ui.met }?.id
             is Screen.WalkTest -> s.current.id.takeIf { s.picked != null && !s.right }
+            is Screen.Placing -> s.current?.id.takeIf { s.shown && !s.landings.last().right }
             else -> null
         }
         ui.turning = next?.let(::off)?.let { if (it > 22) 1 else if (it < -22) -1 else 0 } ?: 0
@@ -288,15 +286,16 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             markers[i] = buildMarker(c.id, body, model != null).also { holders[i].addChild(it) }
         }
         val ids = room?.concepts.orEmpty().map { it.id }
-        streams = when {
-            room == null -> emptyList()
+        val hearty = room?.id == "human_heart"
+        val route = if (hearty) ids - "sa_node" else ids
+        streams = route.zipWithNext { a, b -> Stream(a, b) } + when {
             // The heart has a real route: in from the body, round through the lungs, out to the body. The player is the body.
-            room.id == "human_heart" && closes(room) -> ids.dropLast(1).zipWithNext { a, b -> Stream(a, b) } + Stream("aorta", null) + Stream(null, "right_atrium") + Stream("sa_node", "right_atrium")
-            else -> ids.zipWithNext { a, b -> Stream(a, b) } + if (closes(room)) listOf(Stream(ids.last(), ids.first())) else emptyList()
+            hearty -> listOf(Stream(route.last(), null), Stream(null, route.first())) + if ("sa_node" in ids) listOf(Stream("sa_node", "right_atrium")) else emptyList()
+            room != null && closes(room) -> listOf(Stream(ids.last(), ids.first()))
+            else -> emptyList()
         }
-        val lungs = ids.indexOf("lungs")
         streams.forEachIndexed { i, st ->
-            val m = if (room?.id != "human_heart" || st.from == "sa_node" || !closes(room)) light else if (st.from == null || ids.indexOf(st.from) < lungs) dark else bright
+            val m = if (!hearty || st.from == "sa_node") light else if (st.from in BEFORE_LUNGS) dark else bright
             for (k in 0 until DOTS) dots[i * DOTS + k].components.set(ModelComponent(drop, m))
         }
         placeMain()
@@ -319,7 +318,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         glows.forEach { (id, g) ->
             g.set(when {
                 id == answer || (s is Screen.Exploring && id == ui.facing) -> Look.AMBER
-                id in awake || room?.concepts?.none { it.id == id } != false -> Look.OWN
+                id in awake || alive -> Look.OWN
                 else -> Look.STONE
             })
         }

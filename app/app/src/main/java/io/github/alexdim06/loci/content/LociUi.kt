@@ -49,6 +49,9 @@ class LociUi(private val context: Context) {
         prefs.getString(KEY, null)?.takeIf { it.isNotBlank() }?.let { s.set(it) }
         if (prefs.contains(KEY)) prefs.edit().remove(KEY).apply()
     }
+    init { // places are saved relative to the layout, so those from the version before the ring mean nothing now
+        if (prefs.getInt("layout", 1) != LAYOUT) prefs.edit().remove("state").remove("walks").remove("seat").putInt("layout", LAYOUT).apply()
+    }
     private val main = Handler(Looper.getMainLooper())
     // K5: generator is only touched on this single thread, so calls are serialised and never race with saveKey.
     private var worker = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -270,6 +273,7 @@ class LociUi(private val context: Context) {
 
     companion object {
         val HELD = Vec3(0f, CARD_Y, -RING_RADIUS) // as far as the spots, so a drag moves it as much as the hand
+        private const val LAYOUT = 2
         private const val KEY = "user_api_key"
         const val GENERATION_TIMEOUT_MS = 30_000L
         private var instance: LociUi? = null

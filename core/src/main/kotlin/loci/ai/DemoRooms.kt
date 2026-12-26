@@ -16,7 +16,7 @@ object DemoRooms {
     /** Three objects of the heart room in one row: the whole game in about a minute. */
     val taste: Room by lazy {
         val heart = all.first { it.id == "human_heart" }
-        heart.copy(source = TASTE, links = emptyList(), concepts = listOf("tricuspid", "left_ventricle", "mitral").map { id -> heart.concepts.first { it.id == id }.copy(group = 0) })
+        heart.copy(source = TASTE, links = emptyList(), concepts = listOf("tricuspid", "mitral", "left_ventricle").map { id -> heart.concepts.first { it.id == id }.copy(group = 0) })
     }
     const val TASTE = "taste"
 

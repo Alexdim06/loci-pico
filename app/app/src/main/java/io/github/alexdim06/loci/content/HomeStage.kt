@@ -21,6 +21,8 @@ import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import loci.ai.DemoRooms
 import loci.flow.AppEvent
 import loci.flow.Screen
@@ -46,6 +48,7 @@ fun HomeStage() {
     // The same for the room: one scan after a tap on "Use my furniture", then tracking stops.
     val askRoom = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ui.room = if (it) RoomState.SCANNING else RoomState.REFUSED }
     LaunchedEffect(ui.room) {
+        if (ui.room == RoomState.SCANNING || ui.room == RoomState.RETURNING) withTimeoutOrNull(2000) { do delay(50) while (scene.recenter) } // the room must not move under the scan
         when (ui.room) {
             RoomState.ASKING -> if (context.checkSelfPermission(ROOM_PERMISSION) == PackageManager.PERMISSION_GRANTED) ui.room = RoomState.SCANNING else askRoom.launch(ROOM_PERMISSION)
             RoomState.SCANNING -> { val found = orNull { scanRoom(scene.root) }.orEmpty(); ui.furnished(found, if (found.isEmpty()) null else orNull { markRoom(scene.root, ui.marks) }) }
@@ -88,8 +91,8 @@ fun HomeStage() {
                 val placing = (ui.app.screen as? Screen.Placing)?.takeIf { !it.shown }
                 if (hands.held != null || (ui.app.screen !is Screen.Exploring && placing == null)) return@detectSpatialDragGesture
                 fun m(px: Float) = with(density) { conv.dpToLength(px.toDp(), LengthUnit.Meters) }
-                val d = v.dragAmount
-                scene.toRoom(Vec3(m(d.x), -m(d.y), m(d.z))).let { drag(name.removePrefix(MARKER_ID), it.x, it.y, it.z) }
+                val d = v.dragAmount // as the player sees it: x is to their right, wherever they look (measured in the emulator)
+                spin(Vec3(m(d.x), -m(d.y), m(d.z)), ui.heading).let { drag(name.removePrefix(MARKER_ID), it.x, it.y, it.z) }
             }
         },
         attachments = {

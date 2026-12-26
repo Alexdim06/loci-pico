@@ -42,7 +42,6 @@ import loci.ai.DemoRooms
 import loci.flow.AppEvent
 import loci.flow.Screen
 import loci.flow.Strings
-import loci.layout.closes
 import loci.model.Concept
 
 /** Lantern Glass palette (docs/UX.md). */
@@ -74,12 +73,15 @@ fun Label(text: String, mmSize: Int, color: Color = Pal.Text, weight: FontWeight
         maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier, lineHeight = (mm.value * mmSize * 1.25f).sp)
 }
 
+private var pressedAt = 0L
+
+/** The next screen puts another button in the same place, so the second half of a double press is dropped. */
 @Composable
 fun Btn(text: String, accent: Color = Pal.Amber, filled: Boolean = true, onClick: () -> Unit) {
     val mm = rememberMm()
     val shape = RoundedCornerShape(mm * 36)
     Box(
-        Modifier.clickable(onClick = onClick)
+        Modifier.clickable { android.os.SystemClock.uptimeMillis().let { if (it - pressedAt > 500) { pressedAt = it; onClick() } } }
             .background(if (filled) accent else Color(0x33_FFFFFF), shape)
             .border(BorderStroke(mm * 3, accent), shape)
             .padding(horizontal = mm * 34, vertical = mm * 16),
@@ -184,7 +186,7 @@ fun MainPanel(ui: LociUi) {
         is Screen.Result -> Glass(1000) {
             Label(if (s.missed.isEmpty()) Strings.ALL_AWAKE else Strings.resultTitle(s.score, s.total), 70, Pal.Amber, FontWeight.SemiBold)
             s.before?.let { Label(Strings.lastTime(it), 44, Pal.Ok, FontWeight.SemiBold) }
-            Label(if (s.missed.isEmpty() && s.room.id == "human_heart" && closes(s.room)) Strings.HEART_ALIVE else Strings.resultMessage(s.score, s.total), 38, Pal.Text)
+            Label(if (s.missed.isEmpty() && s.room.id == "human_heart") Strings.HEART_ALIVE else Strings.resultMessage(s.score, s.total), 38, Pal.Text)
             ui.waitDays?.let { Label(Strings.comeBack(it), 38, Pal.Dim) }
             if (s.missed.isNotEmpty()) Label("Still stone: " + s.missed.joinToString(", ") { it.title }, 36, Pal.Text, maxLines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
@@ -203,6 +205,7 @@ fun MainPanel(ui: LociUi) {
                 Label("${Strings.WHERE}   ${s.index + 1} / ${s.items.size}", 38, Pal.Dim)
                 if (s.shown) Label(Strings.landed(s.landings.last()), 60, if (s.landings.last().right) Pal.Ok else Pal.Bad, FontWeight.SemiBold)
                 else Label(Strings.WHERE_HINT, 54, Pal.Text, FontWeight.SemiBold)
+                TurnHint(ui)
                 Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
                     if (s.shown) Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
                     else Btn(Strings.PLACE) { ui.place() }
