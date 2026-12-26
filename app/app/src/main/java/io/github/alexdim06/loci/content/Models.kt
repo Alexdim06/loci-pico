@@ -49,7 +49,7 @@ class Skin(root: Entity) {
 
     private companion object {
         val amber by lazy { paint(Color4(1f, 0.66f, 0.12f, 1f), Color4(0.45f, 0.24f, 0.02f, 1f), 0.45f) }
-        val stone by lazy { paint(Color4(0.42f, 0.43f, 0.46f, 1f), Color4(0.03f, 0.03f, 0.035f, 1f), 0.95f) }
+        val stone by lazy { paint(Color4(0.13f, 0.14f, 0.17f, 1f), Color4(0.012f, 0.013f, 0.02f, 1f), 0.45f) } // dark basalt: a mid grey vanished against a grey bed
         fun paint(base: Color4, light: Color4, rough: Float) = PhysicallyBasedMaterial.create().apply {
             setBaseColor(base); setEmissiveColor(light); setMetallic(0f); setRoughness(rough); toGlobal()
         }

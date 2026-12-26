@@ -27,7 +27,7 @@ Six ready-made rooms ship inside the APK, with 54 objects in total: the human he
 
 <p align="center"><img src="docs/objects.jpg" alt="All 54 memory objects and the heart" width="720"></p>
 
-<p align="center"><img src="docs/img/where.png" alt="Where was it: the traveller put back 11 cm from its real spot in an empty room" width="560"></p>
+<p align="center"><img src="docs/img/where.png" alt="Where was it: the room is empty again and the tricycle follows your eyes until you leave it in its place" width="560"></p>
 
 1. Download `strange-room-1.6.apk` (43 MB, debug-signed, for testing) from the [latest release](https://github.com/Alexdim06/loci-pico/releases/latest).
 2. Install it in the PICO emulator, or on a device: `pico-cli app install strange-room-1.6.apk`.
@@ -44,6 +44,8 @@ Optional: **Use my furniture** asks for the room permission. The objects then le
 Paste your own free Groq or Gemini key, type a topic, and the model furnishes your room. It does not invent shapes. It gets the list of our 54 objects, gives each idea the object that can act it out, and writes the image and the question around it. For "How volcanoes erupt" the smoking cauldron became the magma chamber, the brass machine the conduit, and the rocket the eruption.
 
 <p align="center"><img src="docs/img/ai-room.png" alt="A room about volcanoes built by a model from one typed topic, in the PICO emulator" width="720"></p>
+
+<p align="center"><sub>Taken in version 1.5, when the objects still stood in rows in front of you.</sub></p>
 
 - The app checks every answer before anything appears: lengths, ids, links, and that each object stands only once. A garbled answer is asked for once more; if that fails too, a ready-made room opens with a friendly note.
 - Models are retired without warning. That happened to both of our first choices, so each provider now has a backup model.
