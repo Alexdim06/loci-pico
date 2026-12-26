@@ -89,6 +89,11 @@ fun Btn(text: String, accent: Color = Pal.Amber, filled: Boolean = true, onClick
     ) { Label(text, 34, if (filled) Color(0xFF_14161C) else Pal.Text, FontWeight.SemiBold, align = TextAlign.Center) }
 }
 
+/** Screens that follow each other keep their buttons on opposite sides: a late second press must not answer the next question. */
+@Composable
+private fun Buttons(right: Boolean, content: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20, if (right) Alignment.End else Alignment.Start)) { content() }
+
 @Composable
 fun Glass(widthMm: Int, rim: Color = Pal.Amber, content: @Composable () -> Unit) {
     val mm = rememberMm()
@@ -178,7 +183,7 @@ fun MainPanel(ui: LociUi) {
                 else Label(Strings.wrong(s.room.concepts.firstOrNull { it.id == s.picked }?.title), 46, Pal.Bad, FontWeight.SemiBold)
                 TurnHint(ui)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+            Buttons(right = s.picked == null) {
                 if (s.picked == null) Btn(Strings.SHOW_ME, filled = false) { ui.dispatch(AppEvent.Pick("")) } else Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
                 Btn(Strings.HOME, filled = false) { ui.dispatch(AppEvent.Home) }
             }
@@ -206,7 +211,7 @@ fun MainPanel(ui: LociUi) {
                 if (s.shown) Label(Strings.landed(s.landings.last()), 60, if (s.landings.last().right) Pal.Ok else Pal.Bad, FontWeight.SemiBold)
                 else Label(Strings.WHERE_HINT, 54, Pal.Text, FontWeight.SemiBold)
                 TurnHint(ui)
-                Row(horizontalArrangement = Arrangement.spacedBy(rememberMm() * 20)) {
+                Buttons(right = s.shown) {
                     if (s.shown) Btn(Strings.NEXT) { ui.dispatch(AppEvent.Next) }
                     else Btn(Strings.PLACE) { ui.place() }
                     if (!s.shown) HandsBtn(ui)

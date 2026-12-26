@@ -266,6 +266,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private fun lowest(model: Entity) = lows.getOrPut(model) { model.getVisualBounds(model).min.y * OBJECT_SIZE }
 
     private fun rebuild(room: Room?) {
+        for (i in 0 until STREAMS) show(i, false) // nothing flows in an empty room; flow() turns them on again
         markers.forEachIndexed { i, m -> m?.let {
             skins[i]?.set(Look.OWN)
             holders[i].removeChild(it)
