@@ -16,6 +16,12 @@ private val MOTIONS = mapOf(
     Motion.TURN to listOf("photosynthesis_calvin", "history_of_computing_analytical_engine", "history_of_computing_microprocessor", "first_ten_elements_beryllium"),
 ).flatMap { (m, files) -> files.map { it to m } }.toMap()
 
+/** Size of an object [t] seconds after its stone broke: it springs up and settles within a second. */
+fun spring(t: Double): Float = if (t !in 0.0..1.2) 1f else (1 + 0.38 * kotlin.math.exp(-4.5 * t) * kotlin.math.cos(15 * t)).toFloat()
+
+/** Degrees an object leans [t] seconds after a wrong answer: it shakes its head. */
+fun shake(t: Double): Float = if (t !in 0.0..1.0) 0f else (16 * kotlin.math.exp(-3.5 * t) * sin(26 * t)).toFloat()
+
 fun motionOf(file: String) = MOTIONS[file] ?: Motion.SWAY
 
 /** Everything moves on the same pulse of 70 beats a minute; [phase] (0..1) keeps neighbours from moving as one. */
@@ -26,7 +32,7 @@ fun pose(m: Motion, seconds: Double, phase: Float): Pose {
         Motion.SWAY -> Pose(dy = 0.012f * wave(4.0), yaw = 14 * wave(6.0), roll = 4 * wave(4.0))
         Motion.HOP -> Pose(dy = 0.06f * abs(wave(2.0)), yaw = 10 * wave(4.0), roll = 7 * wave(2.0))
         Motion.PUMP -> (beat(p * 60 / 70) - 1).let { Pose(yaw = 10 * wave(8.0), wide = 1 + it * 2.2f, tall = 1 - it * 0.7f) }
-        Motion.RIDE -> Pose(dx = 0.12f * wave(5.0), yaw = 25 * wave(5.0), roll = 3 * wave(1.0))
+        Motion.RIDE -> Pose(dx = 0.035f * wave(5.0), yaw = 25 * wave(5.0), roll = 3 * wave(1.0))
         Motion.TURN -> Pose(dy = 0.012f * wave(4.0), yaw = (p * 24 % 360).toFloat())
     }
 }

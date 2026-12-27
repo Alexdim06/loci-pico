@@ -7,6 +7,7 @@ import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.MeshResource
+import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.PhysicsMaterialResource
 import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
@@ -40,6 +41,9 @@ private const val HUD = 0.68f
 private const val READING = 1.3f                   // an open card is for reading, so it grows
 private const val OBJECT_UP = 0.46f                // the object floats this far above the middle of its card
 private const val GROWN = 1.7f                     // and is this much larger in the ring than on furniture
+private const val STAND = 0.2f                     // radius of the little shelf under every object
+private const val BEAM = 28
+private const val CHIPS = 18
 private val BEFORE_LUNGS = setOf(null, "right_atrium", "tricuspid", "right_ventricle") // the blood is dark until it has been there
 private val CHEST = Vec3(0f, 1.0f, -0.45f)         // where the blood reaches the player
 
@@ -104,6 +108,22 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private val light = unlit(1f, 0.78f, 0.42f).also { it.toGlobal() }
     private val dots = List(STREAMS * DOTS) { ModelEntity(drop, light) }
     private val ruler = List(24) { ModelEntity(drop, light) }   // from where the player put it to where it was
+    /** Every object stands on a small round shelf with a rim that lights up while the player faces it, so nothing hangs in the air. */
+    private val board = MeshResource.createCylinder(0.016f, STAND).also { it.toGlobal() }
+    private val rim = MeshResource.createCylinder(0.007f, STAND + 0.012f).also { it.toGlobal() }
+    private val wood = PhysicallyBasedMaterial.create().apply { setBaseColor(Color4(0.30f, 0.18f, 0.10f, 1f)); setMetallic(0f); setRoughness(0.55f); toGlobal() }
+    private val brass = PhysicallyBasedMaterial.create().apply { setBaseColor(Color4(0.62f, 0.44f, 0.18f, 1f)); setMetallic(0.6f); setRoughness(0.4f); toGlobal() }
+    private val stands = List(MAX_SLOTS) { ModelEntity(board, wood) }
+    private val rims = List(MAX_SLOTS) { ModelEntity(rim, brass) }
+    private val rimLit = BooleanArray(MAX_SLOTS)
+    /** What the player just pointed at: a line of light goes there, and a right answer breaks the stone. */
+    private val green = unlit(0.36f, 0.84f, 0.54f).also { it.toGlobal() }
+    private val beam = List(BEAM) { ModelEntity(drop, light) }
+    private val basalt = unlit(0.20f, 0.21f, 0.25f).also { it.toGlobal() }
+    private val chips = MeshResource.createBox(Vector3(0.035f, 0.028f, 0.03f), 0f).also { it.toGlobal() }.let { m -> List(CHIPS) { ModelEntity(m, basalt) } }
+    private var pointed: Pair<String, Boolean>? = null
+    private var pointedAt = -9.0
+    private var arrived = true          // the object stays stone until the light reaches it
     private val heart = Entity()
     private val glows = HashMap<String, Skin>()
     private val modelSkins = HashMap<Entity, Skin>()
@@ -149,7 +169,8 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     fun assemble() {
         root.addChild(main)
         holders.forEach { root.addChild(it) }
-        ruler.forEach { root.addChild(it); it.enabled = false }
+        (ruler + beam + chips).forEach { root.addChild(it); it.enabled = false }
+        holders.forEachIndexed { i, h -> h.addChild(stands[i]); stands[i].addChild(rims[i]) }
         dots.forEachIndexed { k, it -> root.addChild(it); it.enabled = false; it.tf().setEulerAngles(EulerAngles(k * 47f % 360, 0f, k * 71f % 360)) }
         root.addChild(heart)
         heart.enabled = false
@@ -191,13 +212,16 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         room.concepts.forEachIndexed { i, c ->
             val body = bodies.getOrNull(i) ?: return@forEachIndexed
             val p = if (c.id in awake) pose(motions[i], seconds, i * 0.37f) else Pose()
-            val k = if (finale) beat(seconds - i * 0.25 / n) * 1.06f else 1f // the beat runs round the room
+            val since = if (pointed?.first == c.id) seconds - pointedAt - 0.25 else -1.0 // when the light arrives
+            val k = (if (finale) beat(seconds - i * 0.25 / n) * 1.06f else 1f) * if (pointed?.second == true) spring(since) else 1f // the beat runs round the room
+            val lean = if (pointed?.second == false) shake(since) else 0f
             body.tf().apply {
-                setPosition(Vector3(p.dx, p.dy, 0f)); setEulerAngles(EulerAngles(0f, p.yaw, p.roll)); setScaleVector(Vector3(p.wide * k, p.tall * k, p.wide * k))
+                setPosition(Vector3(p.dx, p.dy, 0f)); setEulerAngles(EulerAngles(0f, p.yaw, p.roll + lean)); setScaleVector(Vector3(p.wide * k, p.tall * k, p.wide * k))
             }
         }
         flow(seconds)
         measure()
+        point(seconds)
         (seconds * 70 / 60).toLong().let { if (it != lastBeat) { lastBeat = it; if (finale) Sfx.play(Sfx.Kind.BEAT) } } // from everywhere: the player is inside it
     }
 
@@ -281,6 +305,32 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         }
     }
 
+    /** The answer as an action: light runs from the player to the object they pointed at, and stone chips fly off if it was right. */
+    private fun point(seconds: Double) {
+        val t = (seconds - pointedAt).toFloat()
+        if (!arrived && t >= 0.25f) { arrived = true; sync() }
+        val (id, right) = pointed ?: ("" to false)
+        val to = world[id]
+        val lit = to != null && t < 0.9f
+        val from = spin(Vec3(0.22f, 1.12f, -0.5f), ui.heading)
+        beam.forEachIndexed { k, dot ->
+            val u = (k + 1f) / BEAM
+            dot.enabled = lit && u <= t / 0.25f
+            if (dot.enabled) { val s = 0.55f * (1 - (t - 0.35f).coerceIn(0f, 0.55f) / 0.55f).coerceAtLeast(0.02f); dot.tf().apply { setPosition(Vector3(from.x + (to!!.x - from.x) * u, from.y + (to.y - from.y) * u, from.z + (to.z - from.z) * u)); setScaleVector(Vector3(s, s, s)) } }
+        }
+        val f = t - 0.25f
+        chips.forEachIndexed { k, c ->
+            c.enabled = to != null && right && f in 0f..0.9f
+            if (c.enabled) {
+                val a = k * 2.4f; val out = 0.12f + f * (0.45f + 0.05f * (k % 4)); val s = 1.3f - f
+                c.tf().apply {
+                    setPosition(Vector3(to!!.x + kotlin.math.cos(a) * out, to.y + 0.14f * (k % 3 - 1) + f * (0.9f + 0.1f * (k % 5)) - 2.6f * f * f, to.z + kotlin.math.sin(a) * out))
+                    setEulerAngles(EulerAngles(f * 400 + k * 40, k * 70f, f * 300)); setScaleVector(Vector3(s, s, s))
+                }
+            }
+        }
+    }
+
     private val lows = HashMap<Entity, Float>()
     /** How far under its centre an object of normal size reaches, in metres (a negative number). */
     private fun lowest(model: Entity) = lows.getOrPut(model) { model.getVisualBounds(model).min.y * OBJECT_SIZE }
@@ -333,6 +383,11 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         awake = awake(s)
         alive = room != null && awake.size == room.concepts.size
         finale = s is Screen.Result && alive
+        val said = test?.picked?.takeIf { it.isNotEmpty() }?.let { it to test.right }
+        if (said != pointed) {
+            pointed = said; pointedAt = lastTick; arrived = said == null
+            if (said != null) beam.forEach { it.components.set(ModelComponent(drop, if (said.second) green else bright)) }
+        }
         val answer = test?.takeIf { it.picked != null }?.current?.id
         inHand = if (placing != null && !placing.shown) room!!.concepts.indexOfFirst { it.id == placing.current?.id } else -1
         heart.enabled = room?.id == "human_heart" && glows.isNotEmpty() && placing == null // "The room is empty" has to be true
@@ -361,7 +416,13 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             val model = models[Props.file(room, c)]
             val up = if (seated) (-SEAT - lift / growth(spot) - (if (model != null) lowest(model) else -0.05f) * grow) / SEATED_CARD else (OBJECT_UP + if (open) 0.14f else 0f) / scale
             markers[i]?.tf()?.set(Vec3(0f, up, 0f), 0f, if (seated) grow / SEATED_CARD else grow / scale)
-            skins[i]?.set(if (c.id == answer && !test!!.right) Look.AMBER else if (c.id in awake) Look.OWN else Look.STONE)
+            // the shelf is just under the lowest point of the object, whatever its size
+            val bottom = up - (if (model != null) -lowest(model) else 0.05f) * grow / (if (seated) SEATED_CARD else scale)
+            val wide = (if (seated) 0.55f / SEATED_CARD else 1f / scale)
+            stands[i].tf().set(Vec3(0f, bottom - 0.008f * wide, 0f), 0f, wide)
+            val lit = c.id == ui.facing && s !is Screen.Placing
+            if (rimLit[i] != lit) { rimLit[i] = lit; rims[i].components.set(ModelComponent(rim, if (lit) light else brass)) }
+            skins[i]?.set(if (!arrived && c.id == pointed?.first) Look.STONE else if (c.id == answer && !test!!.right) Look.AMBER else if (c.id in awake) Look.OWN else Look.STONE)
             if (h.enabled) world[c.id] = localToRoom(pos, facing(spot), Vec3(0f, up * scale, 0f)) else world.remove(c.id)
         }
         speak(test)
