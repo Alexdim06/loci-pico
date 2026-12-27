@@ -22,7 +22,7 @@ fun localToRoom(p: Vec3, yawDeg: Float, off: Vec3): Vec3 {
     return Vec3(p.x + off.x * c + off.z * s, p.y + off.y, p.z - off.x * s + off.z * c)
 }
 
-private const val EYE = 1.5f
+const val EYE = 1.5f
 
 private const val PANEL_W = 0.70f // a card with its object above it, at scale 1
 private const val PANEL_H = 1.1f

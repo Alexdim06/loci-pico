@@ -73,7 +73,12 @@ object Strings {
     const val ROOM_NONE = "I found no furniture here, so the objects stay in the air."
 
     // Walk test
-    fun questionProgress(index: Int, total: Int) = "Spot ${index + 1} of $total"
+    /** [all]: how many the room has. Fewer questions than that is the second try, with only the missed ones. */
+    fun questionProgress(index: Int, total: Int, all: Int) = when {
+        total == all -> "Spot ${index + 1} of $total"
+        total == 1 -> "Second try: the one you missed"
+        else -> "Second try: ${index + 1} of the $total you missed"
+    }
     const val POINT = "Look around. Point at the object that answers this."
     const val RIGHT = "Yes. It is awake."
     fun wrong(picked: String?) = if (picked == null) "It was this one" else "That was: $picked"

@@ -103,6 +103,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private val bright = unlit(1f, 0.16f, 0.14f).also { it.toGlobal() }
     private val light = unlit(1f, 0.78f, 0.42f).also { it.toGlobal() }
     private val dots = List(STREAMS * DOTS) { ModelEntity(drop, light) }
+    private val ruler = List(24) { ModelEntity(drop, light) }   // from where the player put it to where it was
     private val heart = Entity()
     private val glows = HashMap<String, Skin>()
     private val modelSkins = HashMap<Entity, Skin>()
@@ -148,6 +149,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     fun assemble() {
         root.addChild(main)
         holders.forEach { root.addChild(it) }
+        ruler.forEach { root.addChild(it); it.enabled = false }
         dots.forEachIndexed { k, it -> root.addChild(it); it.enabled = false; it.tf().setEulerAngles(EulerAngles(k * 47f % 360, 0f, k * 71f % 360)) }
         root.addChild(heart)
         heart.enabled = false
@@ -195,6 +197,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             }
         }
         flow(seconds)
+        measure()
         (seconds * 70 / 60).toLong().let { if (it != lastBeat) { lastBeat = it; if (finale) Sfx.play(Sfx.Kind.BEAT) } } // from everywhere: the player is inside it
     }
 
@@ -260,6 +263,23 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     }
     private val shown = BooleanArray(STREAMS)
     private fun show(i: Int, on: Boolean) { if (shown[i] != on) { shown[i] = on; for (k in 0 until DOTS) dots[i * DOTS + k].enabled = on } }
+
+    /** After an answer in "Where was it?": a line of dots from the player's spot to the real one, so the distance is seen, not only read. */
+    private fun measure() {
+        val s = ui.app.screen as? Screen.Placing
+        val to = s?.current?.takeIf { s.shown }?.let { world[it.id] }
+        // The held object floats above the point that is measured, by as much as it does in its own place.
+        val base = placements.firstOrNull { it.conceptId == s?.current?.id }?.let { it.position + (ui.offsets[it.conceptId] ?: Vec3(0f, 0f, 0f)) }
+        val from = ui.carried.let { if (to == null || base == null) it else Vec3(it.x, it.y + to.y - base.y, it.z) }
+        ruler.forEachIndexed { k, dot ->
+            dot.enabled = to != null
+            if (to == null) return@forEachIndexed
+            val p = arcBetween(from, to, k / (ruler.size - 1f)) // round the player, never through them
+            val near = 0.85f // just in front of the objects, so none of them hides it
+            val size = if (k == 0) 2.2f else 0.7f // the big dot is where the player put it
+            dot.tf().apply { setPosition(Vector3(p.x * near, EYE + (p.y - EYE) * near, p.z * near)); setScaleVector(Vector3(size, size, size)) }
+        }
+    }
 
     private val lows = HashMap<Entity, Float>()
     /** How far under its centre an object of normal size reaches, in metres (a negative number). */

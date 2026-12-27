@@ -101,6 +101,9 @@ class AppFlowTest {
 
     @Test fun retryMissedAsksOnlyMissed() {
         val s = run(Skip, PickDemo(room), StartTest(room.concepts), no, yes, no, RetryMissed)
+        assertEquals("Second try: 1 of the 2 you missed", Strings.questionProgress(0, 2, 3))
+        assertEquals("Second try: the one you missed", Strings.questionProgress(0, 1, 3))
+        assertEquals("Spot 3 of 3", Strings.questionProgress(2, 3, 3))
         val t = assertIs<Screen.WalkTest>(s.screen)
         assertEquals(listOf("a", "c"), t.questions.map { it.id })
         assertEquals(0, t.index)

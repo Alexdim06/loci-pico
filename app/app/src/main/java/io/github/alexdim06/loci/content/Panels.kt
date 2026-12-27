@@ -174,7 +174,7 @@ fun MainPanel(ui: LociUi) {
             HandsHint(ui)
         }
         is Screen.WalkTest -> Glass(1200, rim = Pal.group(s.current.group)) {
-            Label(Strings.questionProgress(s.index, s.questions.size), 38, Pal.Dim)
+            Label(Strings.questionProgress(s.index, s.questions.size, s.room.concepts.size), 38, Pal.Dim)
             if (s.room.id == "human_heart" && s.questions.size == s.room.concepts.size && s.index == 0 && s.picked == null && s.before == null) Label(Strings.HEART_STOPPED, 38, Pal.Amber)
             Label(s.current.question, 60, Pal.Text, FontWeight.SemiBold)
             if (s.picked == null) Label(Strings.POINT, 38, Pal.Dim)
