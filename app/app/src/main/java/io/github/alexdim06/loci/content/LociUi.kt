@@ -207,7 +207,8 @@ class LociUi(private val context: Context) {
     fun hold(dx: Float, dy: Float, dz: Float) { held = held + spin(Vec3(dx, dy, dz), -heading) }
 
     // shortcut: five objects keep it under a minute, raise it if players want the whole room
-    fun startPlacing() { (app.screen as? Screen.Result)?.let { dispatch(AppEvent.StartPlacing(it.room.concepts.shuffled().take(5))) } }
+    /** The object that belongs right in front of you comes last: it would already be in its place. */
+    fun startPlacing() { (app.screen as? Screen.Result)?.let { dispatch(AppEvent.StartPlacing(it.room.concepts.shuffled().take(5).sortedBy { c -> c.id == facing })) } }
 
     fun place() {
         val s = app.screen as? Screen.Placing ?: return

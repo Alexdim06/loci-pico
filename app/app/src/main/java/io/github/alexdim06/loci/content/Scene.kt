@@ -222,7 +222,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private fun look(seconds: Double) {
         val s = ui.app.screen
         fun off(id: String) = world[id]?.let { turn(ui.heading, heading(it)) }
-        val near = if (s !is Screen.Exploring && s !is Screen.WalkTest) null else world.keys.minByOrNull { abs(off(it)!!) }?.takeIf { abs(off(it)!!) < 15 }
+        val near = if (s !is Screen.Exploring && s !is Screen.WalkTest && s !is Screen.Result) null else world.keys.minByOrNull { abs(off(it)!!) }?.takeIf { abs(off(it)!!) < 15 }
         if (near != glanced) { glanced = near; glancedAt = seconds }
         if (near != ui.facing && seconds - glancedAt > 0.3) { // passing by does not count as looking
             val first = s is Screen.Exploring && near != null && near !in ui.met
