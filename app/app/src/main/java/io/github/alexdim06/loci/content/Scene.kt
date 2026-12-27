@@ -131,7 +131,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private var pointedAt = -9.0
     private var arrived = true          // the object stays stone until the light reaches it
     /** While an object is dragged: a line of light from the hand, dots down to the spot under it, and a lit disc on that spot. */
-    private var dragged: String? = null
+    private var dragged get() = ui.grabbed; set(v) { ui.grabbed = v }
     private val plumb = List(12) { ModelEntity(drop, light) }
     private val pane = glass(0.2f).also { it.toGlobal() }
     private val foot = ModelEntity(MeshResource.createCylinder(0.004f, STAND).also { it.toGlobal() }, pane)

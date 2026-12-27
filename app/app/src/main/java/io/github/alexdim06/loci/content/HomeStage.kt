@@ -122,7 +122,7 @@ private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val c = room?.concepts?.getOrNull(i)
     val test = s as? Screen.WalkTest
     if (c == null || room == null) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
-    val near = ui.facing == c.id || ui.openId == c.id
+    val near = ui.grabbed?.let { it == c.id } ?: (ui.facing == c.id || ui.openId == c.id)
     val told = (test?.picked != null && test.current.id == c.id) || (s is Screen.Placing && s.shown && s.current?.id == c.id)
     // In the test only the stone stays. Its name would give the answer away, unless there is no object to recognise.
     val bare = loci.model.Props.file(room, c) !in models

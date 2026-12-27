@@ -195,6 +195,9 @@ class LociUi(private val context: Context) {
     /** The object straight in front of the player, and those they have already met in this room. */
     var facing by mutableStateOf<String?>(null)
         private set
+
+    /** The object being dragged. */
+    var grabbed by mutableStateOf<String?>(null)
     var met by mutableStateOf(emptySet<String>())
         private set
     fun face(id: String?) { facing = id; if (id != null && app.screen is Screen.Exploring) met = met + id }
