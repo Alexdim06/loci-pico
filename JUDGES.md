@@ -19,7 +19,7 @@ Only one minute? Press **Try it in a minute** on the first card. It is the whole
 | Panels move aside when they collide | [`Geometry.kt`](app/app/src/main/java/io/github/alexdim06/loci/content/Geometry.kt), [test](app/app/src/test/java/io/github/alexdim06/loci/content/GeometryTest.kt) |
 | Every screen change is one pure function | [`AppFlow.kt`](core/src/main/kotlin/loci/flow/AppFlow.kt), [test](core/src/test/kotlin/loci/flow/AppFlowTest.kt) |
 | A model furnishes the room with our objects (needs your own free key) | [`RoomGenerator.kt`](core/src/main/kotlin/loci/ai/RoomGenerator.kt), [`Props.kt`](core/src/main/kotlin/loci/model/Props.kt), [test](core/src/test/kotlin/loci/ai/RoomGeneratorTest.kt) |
-| All 63 models are our own | [`tools/make_models.py`](tools/make_models.py) |
+| All 71 models are our own | [`tools/make_models.py`](tools/make_models.py) |
 
 Not measured: whether Strange Room improves learning. Not tested: a real headset. Everything here was run in the official PICO emulator.
 
