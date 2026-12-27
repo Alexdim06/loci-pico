@@ -41,6 +41,7 @@ class AppFlowTest {
         val shown = reduce(first, Placed(Landing(12, true)))
         assertEquals("a", assertIs<Screen.Placing>(shown.screen).current?.id)
         assertEquals(shown, reduce(shown, Placed(Landing(1, true)))) // a double press counts once
+        assertEquals(listOf("Right spot, 25 cm off", "Close: 26 cm off", "Not there: 5 cm off"), listOf(Landing(25, true), Landing(26, true), Landing(5, false)).map(Strings::landed))
         val end = assertIs<Screen.Placing>(run(Next, Placed(Landing(40, false)), Next, from = shown).screen)
         assertNull(end.current)
         assertEquals("1 / 2 back in place", Strings.placedTitle(end.landings))

@@ -335,7 +335,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         finale = s is Screen.Result && alive
         val answer = test?.takeIf { it.picked != null }?.current?.id
         inHand = if (placing != null && !placing.shown) room!!.concepts.indexOfFirst { it.id == placing.current?.id } else -1
-        heart.enabled = room?.id == "human_heart" && glows.isNotEmpty()
+        heart.enabled = room?.id == "human_heart" && glows.isNotEmpty() && placing == null // "The room is empty" has to be true
         glows.forEach { (id, g) ->
             g.set(when {
                 id == answer || (s is Screen.Exploring && id == ui.facing) -> Look.AMBER

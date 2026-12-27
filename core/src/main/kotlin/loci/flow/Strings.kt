@@ -89,9 +89,14 @@ object Strings {
 
     // Where was it?
     const val WHERE = "Where was it?"
-    const val WHERE_HINT = "The room is empty. The object follows your eyes: turn to its spot."
+    const val WHERE_HINT = "The room is empty. The object goes where you look: turn to its spot."
     const val PLACE = "It was here"
-    fun landed(l: Landing) = if (l.right) "Right spot, ${l.cm} cm off" else "Not there: ${l.cm} cm off"
+    /** The nearest spot is the right one from quite far away, so the words are stricter than the count. */
+    fun landed(l: Landing) = when {
+        !l.right -> "Not there: ${l.cm} cm off"
+        l.cm <= 25 -> "Right spot, ${l.cm} cm off"
+        else -> "Close: ${l.cm} cm off"
+    }
     fun placedTitle(ls: List<Landing>) = "${ls.count { it.right }} / ${ls.size} back in place"
     fun placedMessage(ls: List<Landing>) = "On average ${ls.sumOf { it.cm } / ls.size} cm from the real spot."
 

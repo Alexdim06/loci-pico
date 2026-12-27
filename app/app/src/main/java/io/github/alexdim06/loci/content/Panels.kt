@@ -208,7 +208,7 @@ fun MainPanel(ui: LociUi) {
                 Btn(Strings.HOME) { ui.dispatch(AppEvent.Home) }
             } else {
                 Label("${Strings.WHERE}   ${s.index + 1} / ${s.items.size}", 38, Pal.Dim)
-                if (s.shown) Label(Strings.landed(s.landings.last()), 60, if (s.landings.last().right) Pal.Ok else Pal.Bad, FontWeight.SemiBold)
+                if (s.shown) Label(Strings.landed(s.landings.last()), 60, s.landings.last().let { if (!it.right) Pal.Bad else if (it.cm <= 25) Pal.Ok else Pal.Amber }, FontWeight.SemiBold)
                 else Label(Strings.WHERE_HINT, 54, Pal.Text, FontWeight.SemiBold)
                 TurnHint(ui)
                 Buttons(right = s.shown) {
