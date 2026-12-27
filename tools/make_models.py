@@ -1,4 +1,4 @@
-"""Builds every bundled 3D memory object of all six rooms, plus the heart itself, from scratch.
+"""Builds every bundled 3D memory object of all six rooms, eight spare ones for rooms the AI builds, plus the heart itself, from scratch.
 Run: blender -b --factory-startup -P tools/make_models.py -- app/app/src/main/assets/models [preview.png]
 Units: each object is scaled so its largest side is 1. Front faces the viewer (-Y in Blender, +Z in glTF)."""
 import bpy, math, sys, os
@@ -419,6 +419,44 @@ def closing_door():
     box((.62, .1, .95), (.52, .05, .62), WHITE, bevel=.015); box((.62, .07, 1.19), (.52, .05, .14), RED, bevel=.015); [ring((.62 + x, .06, 1.28), .035, .01, STEEL, (0, pi / 2, 0)) for x in (-.15, .15)]; [box((.44 + .12 * i, .07, 1.02 - .12 * j), (.075, .03, .075), GREY if i + 4 * j != 6 else GOLD, bevel=.008) for i in range(4) for j in range(4)]
     tube([(.52, .03, .78), (.68, .02, .8), (.9, .02, .82)], .02, BLUE); cone((.95, .02, .825), .05, .1, BLUE, (0, pi / 2, 0))
 
+# Objects for rooms the AI builds: actions many subjects share (pressure, a chain, layers, time, melting, bursting, attraction, a secret).
+def soda():
+    cyl((0, 0, .38), .21, .62, (.05, .35, .12)); cyl((0, 0, .8), .21, .24, (.05, .35, .12), top=.08); cyl((0, 0, .95), .075, .1, (.05, .35, .12)); cyl((0, 0, .4), .217, .24, RED); text("FIZZ", (0, -.225, .4), .15, WHITE); cyl((.32, -.05, 1.42), .09, .05, RED, (.6, .7, 0))
+    tube([(0, 0, .98), (0, 0, 1.2), (.02, 0, 1.36)], .08, WHITE, [.8, 1.3, 1.8])
+    for k in range(12): a = k * 2.4; ball((.24 * cos(a) * (.4 + .05 * k), .16 * sin(a), 1.36 + .02 * k), .1 - .004 * k, WHITE if k % 3 else SKY)
+    for s in (-1, 1): tube([(s * .1, -.05, 1.3), (s * .34, -.08, 1.36), (s * .42, -.08, 1.1)], .035, WHITE); [ball((s * (.44 + .03 * k), -.08, .98 - .16 * k), .04 - .006 * k, WHITE) for k in range(3)]; tube([(s * .3, -.05, .62), (s * .36, -.05, .4), (s * .3, -.05, .18)], .014, YELLOW)
+def dominoes():
+    for k in range(6):
+        a = max(0, 1.05 - .24 * k); x = -.75 + .27 * k; c = (RED, GOLD, LIME, SKY, BLUE, PINK)[k]
+        box((x + .27 * sin(a), 0, .27 * cos(a) + .05), (.07, .3, .54), c, (0, a, 0), .02); [ball((x + .27 * sin(a) + d * sin(a) - .036 * cos(a), y, .27 * cos(a) + .05 + d * cos(a) + .036 * sin(a)), .028, WHITE) for d in (-.14, .14) for y in (-.07, .07)]
+    box((0, 0, 0), (1.9, .5, .06), WOOD); ball((-.95, -.02, .5), .1, SKIN); tube([(-.95, -.02, .5), (-1.12, -.02, .5)], .06, SKIN); cyl((-1.18, -.02, .5), .09, .1, BLUE, (0, pi / 2, 0))
+def layer_cake():
+    cyl((0, 0, .03), .62, .05, STEEL); z = .06
+    for c, h in ((WOOD, .16), (CREAM, .07), (RED, .14), (CREAM, .07), (YELLOW, .16), (CREAM, .07), (DARK, .14)): cyl((0, 0, z + h / 2), .5 if c != CREAM else .515, h, c, bevel=.015); z += h
+    [ball((.5 * cos(a), .5 * sin(a), z - .03), (.07, .07, .1), PINK) for a in [k * pi / 7 for k in range(14)]]; cyl((0, 0, z), .5, .05, PINK, bevel=.02); [ball((.36 * cos(k * pi / 3), .36 * sin(k * pi / 3), z + .07), .07, RED) for k in range(6)]
+    box((.38, -.42, .62), (.1, .02, .7), STEEL, (0, .15, .7)); cyl((.44, -.43, 1.06), .045, .24, WOOD, (0, .15, .7))
+def hourglass():
+    for z in (.05, 1.25): cyl((0, 0, z), .4, .09, WOOD, bevel=.03)
+    [cyl((.32 * cos(a), .32 * sin(a), .65), .03, 1.15, GOLD) for a in (.6, 2.55, 3.75, 5.7)]
+    cyl((0, 0, .94), .035, .5, SKY, top=.27); cyl((0, 0, .36), .27, .5, SKY, top=.035); cone((0, 0, .27), .275, .3, GOLD); cyl((0, 0, .98), .04, .34, GOLD, top=.225); cyl((0, 0, .55), .014, .3, YELLOW); ring((0, 0, .65), .05, .025, GOLD); eyes((0, -.24, .98), .09, .05, False)
+def padlock():
+    box((0, 0, .36), (.86, .34, .7), GOLD, bevel=.08); tube([(-.28, 0, .68), (-.28, 0, 1.12), (0, 0, 1.36), (.28, 0, 1.12), (.28, 0, .68)], .075, STEEL); cyl((0, -.18, .42), .09, .04, BLACK, (pi / 2, 0, 0)); box((0, -.18, .28), (.07, .04, .2), BLACK, bevel=.01); [cyl((x, -.18, z), .035, .03, STEEL, (pi / 2, 0, 0)) for x in (-.33, .33) for z in (.12, .6)]
+    ring((.62, -.3, .62), .13, .035, RED, (pi / 2, 0, 0)); tube([(.62, -.3, .48), (.62, -.3, .06)], .035, RED); [box((.7, -.3, z), (.13, .05, .06), RED, bevel=.01) for z in (.08, .2)]
+def magnet():
+    tube([(-.36, 0, .42), (-.36, 0, .95), (0, 0, 1.32), (.36, 0, .95), (.36, 0, .42)], .15, RED); [cyl((s * .36, 0, .34), .152, .2, STEEL) for s in (-1, 1)]
+    for k, (x, z) in enumerate(((-.5, .08), (-.3, .14), (-.12, .04), (.14, .05), (.32, .13), (.52, .07))): cyl((x, -.05 * (k % 2), z), .028, .24, GREY, (0, x * .9, 0)); cyl((x + .12 * sin(x * .9), -.05 * (k % 2), z + .12 * cos(x * .9)), .07, .025, GREY, (0, x * .9, 0))
+    for s in (-1, 1): tube([(s * .62, -.02, .3), (s * .74, -.02, .5), (s * .62, -.02, .7)], .02, YELLOW); tube([(s * .74, -.02, .2), (s * .9, -.02, .5), (s * .74, -.02, .8)], .02, YELLOW)
+def ice_cream():
+    bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=.03, radius2=.3, depth=.75, location=(0, 0, .42)); done((.72, .42, .16)); ring((0, 0, .8), .29, .045, (.72, .42, .16))
+    ball((-.14, 0, .95), .24, PINK); ball((.15, 0, .97), .24, CREAM); ball((0, 0, 1.24), .24, (.30, .15, .06)); ball((0, 0, 1.5), .07, RED); eyes((0, -.2, 1.28), .08, .05); tube([(-.07, -.22, 1.14), (0, -.24, 1.18), (.07, -.22, 1.14)], .014, BLACK)
+    for x, z, h, c in ((-.3, .78, .4, PINK), (-.12, .74, .3, PINK), (.08, .76, .5, CREAM), (.27, .78, .34, CREAM)): tube([(x, -.2, z + .1), (x * .9, -.26, z - h * .5), (x * .8, -.22, z - h)], .05, c, [1.2, .7, 1.2])
+    ball((0, -.02, .03), (.5, .38, .05), PINK); ball((.26, -.1, .04), (.3, .22, .05), CREAM)
+def popcorn():
+    for k in range(12): a = k * pi / 6; box((.3 * cos(a), .3 * sin(a), .35), (.05, .16, .7), RED if k % 2 else WHITE, (0, .12, a), .01)
+    cyl((0, 0, .06), .27, .08, WHITE)
+    for k in range(26): a = k * 2.4; r = .3 * (k / 26) ** .5; ball((r * cos(a), r * sin(a), .84 - r * .4), .09, (CREAM, WHITE, YELLOW)[k % 3])
+    for k in range(11): a = k * 2.4; r = .2 + .05 * k; ball((r * cos(a) * 1.1, -.05, 1.05 + .28 * abs(sin(k * 1.7)) + .03 * (k % 4)), .075, (WHITE, CREAM, YELLOW)[k % 3]); ball((r * cos(a) * 1.1 + .06, -.08, 1.09 + .28 * abs(sin(k * 1.7)) + .03 * (k % 4)), .05, CREAM)
+
 def blob(parts, c):
     """Fuse balls and tubes into one organic volume."""
     os_ = [ball(*p[1:], c) if p[0] == "b" else tube(p[1], p[2], c, p[3] if len(p) > 3 else None) for p in parts]
@@ -468,6 +506,7 @@ ROOMS = {
     "history_of_computing": {"abacus": abacus, "analytical_engine": engine, "ada": countess, "turing": tape, "eniac": tube_wall, "transistor": rice_switch, "microprocessor": chip_city, "www": web, "smartphone": hungry_phone},
     "first_ten_elements": {"hydrogen": baby_sun, "helium": squeaky, "lithium": feather_battery, "beryllium": telescope, "boron": oven, "carbon": pencil, "nitrogen": cauldron, "oxygen": candle, "fluorine": toothpaste, "neon": neon_sign},
     "spanish_greetings": {"hola": wave, "buenos_dias": rooster, "buenas_tardes": siesta, "buenas_noches": moon, "como_estas": comedian, "muy_bien": thumb_statue, "me_llamo": llama, "mucho_gusto": goose, "adios": closing_door},
+    "spare": {"soda": soda, "dominoes": dominoes, "layer_cake": layer_cake, "hourglass": hourglass, "padlock": padlock, "magnet": magnet, "ice_cream": ice_cream, "popcorn": popcorn},
 }
 for name, f in {f"{r}_{c}": f for r, d in ROOMS.items() for c, f in d.items()}.items():
     f(); o = join(name)

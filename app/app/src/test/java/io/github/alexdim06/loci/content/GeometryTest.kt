@@ -15,6 +15,14 @@ class GeometryTest {
     }
 }
 
+class FlightTest {
+    @Test fun anObjectStartsWhereItWasAndEndsExactlyOnItsPlace() {
+        val a = Vec3(0f, 1.5f, -1.75f); val b = Vec3(1f, 0.8f, -2f)
+        assertEquals(a, flight(a, b, -3f).first)
+        flight(a, b, 9f).let { (p, done) -> assertEquals(1f, done); assertEquals(0f, kotlin.math.abs(p.x - b.x) + kotlin.math.abs(p.y - b.y) + kotlin.math.abs(p.z - b.z), 1e-5f) }
+    }
+}
+
 class NudgeTest {
     @Test fun droppedObjectIsPushedOffTheOneItCovers() {
         for (room in loci.ai.DemoRooms.all) for (to in listOf(1, room.concepts.lastIndex)) {
@@ -51,7 +59,7 @@ class NudgeTest {
 
     @Test fun everyObjectTheAiCanChooseHasItsModel() {
         val files = java.io.File("src/main/assets/models").list().orEmpty().toSet()
-        assertEquals(54, loci.model.Props.ALL.size)
+        assertEquals(62, loci.model.Props.ALL.size)
         loci.model.Props.ALL.values.forEach { assertTrue("$it.glb" in files, it) }
     }
 }

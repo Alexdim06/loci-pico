@@ -5,7 +5,10 @@ import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.ecs.OpacityControllerComponent
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.resource.BlendingMode
+import com.pico.spatial.core.ecs.resource.MeshModel
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.PhysicsMaterialResource
@@ -18,6 +21,7 @@ import kotlin.math.abs
 import loci.flow.Screen
 import loci.flow.awake
 import loci.layout.Placement
+import loci.layout.Surface
 import loci.layout.Vec3
 import loci.layout.arcBetween
 import loci.layout.around
@@ -82,6 +86,8 @@ private fun buildBody(shape: String, color: androidx.compose.ui.graphics.Color, 
     return root
 }
 
+private fun glass(a: Float) = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply { setBaseColor(Color4(1f, 0.72f, 0.32f, 1f)); setOpacity(a); setDepthWrite(false) }
+
 /** What the player points at and grabs. It keeps still while the body in it moves. */
 private fun buildMarker(id: String, body: Entity, big: Boolean): Entity = Entity().also {
     it.addChild(body)
@@ -124,6 +130,23 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private var pointed: Pair<String, Boolean>? = null
     private var pointedAt = -9.0
     private var arrived = true          // the object stays stone until the light reaches it
+    /** While an object is dragged: a line of light from the hand, dots down to the spot under it, and a lit disc on that spot. */
+    private var dragged: String? = null
+    private val plumb = List(12) { ModelEntity(drop, light) }
+    private val pane = glass(0.2f).also { it.toGlobal() }
+    private val foot = ModelEntity(MeshResource.createCylinder(0.004f, STAND).also { it.toGlobal() }, pane)
+    private val hoop = Entity().also { h -> repeat(28) { k -> h.addChild(ModelEntity(drop, light).also { d -> d.tf().set(around(k * 360f / 28, STAND + 0.02f, 0f), 0f, 0.45f) }) } }
+    /** "Where was it?": a see-through copy where the player put the object, and the distance written on the line to its own place. */
+    private val ghost = Entity()
+    private var ghostOf: Entity? = null
+    val gap = Entity()
+    /** The furniture just found glows, then the objects fly onto it from where they were. */
+    private val lamps = Entity()
+    private var arrival: List<Surface> = emptyList()
+    private var arrivalAt = 0.0
+    private var origins: Map<String, Vec3> = emptyMap()
+    private var landedCount = 0
+    private val ups = FloatArray(MAX_SLOTS)   // how far above the middle of its card each object floats
     private val heart = Entity()
     private val glows = HashMap<String, Skin>()
     private val modelSkins = HashMap<Entity, Skin>()
@@ -155,8 +178,18 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
 
     init { ui.settler = ::settle }
 
+    /** The player pulls [id]. Lasts until [settle]. */
+    fun drag(id: String) {
+        if (dragged == id || ui.app.screen !is Screen.Exploring) return
+        dragged = id
+        beam.forEach { it.components.set(ModelComponent(drop, light)) }
+        sync()
+    }
+
     /** After a drag stops: move the card to the nearest free spot if it covers another one. */
     private fun settle(id: String) {
+        dragged = null
+        Sfx.play(Sfx.Kind.DROP)
         if (ui.app.screen !is Screen.Exploring || placements.isEmpty()) return
         if (ui.seated) {
             val base = placements.firstOrNull { it.conceptId == id }?.position ?: return
@@ -169,7 +202,8 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     fun assemble() {
         root.addChild(main)
         holders.forEach { root.addChild(it) }
-        (ruler + beam + chips).forEach { root.addChild(it); it.enabled = false }
+        (ruler + beam + chips + plumb + foot + hoop + ghost + lamps).forEach { root.addChild(it); it.enabled = false }
+        root.addChild(gap) // never switched off: a panel that starts switched off stays blank
         holders.forEachIndexed { i, h -> h.addChild(stands[i]); stands[i].addChild(rims[i]) }
         dots.forEachIndexed { k, it -> root.addChild(it); it.enabled = false; it.tf().setEulerAngles(EulerAngles(k * 47f % 360, 0f, k * 71f % 360)) }
         root.addChild(heart)
@@ -201,7 +235,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     fun tick(seconds: Double, head: Head?) {
         val dt = (seconds - lastTick).coerceIn(0.0, 0.1).toFloat(); lastTick = seconds
         if (head != null) { if (recenter) center(head) else { ui.heading = head.looking; follow(head.looking, dt) } }
-        look(seconds)
+        if (arrival.isEmpty()) look(seconds)
         if (inHand >= 0) holders[inHand].tf().let { val p = ui.carried; it.setPosition(Vector3(p.x, p.y, p.z)); it.setEulerAngles(EulerAngles(0f, facing(p), 0f)) }
         if (heart.enabled) {
             val size = (if (finale) HEART_SIZE * 1.35f else HEART_SIZE) * if (alive) beat(seconds) else 1f
@@ -222,6 +256,8 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         flow(seconds)
         measure()
         point(seconds)
+        pull()
+        land(seconds)
         (seconds * 70 / 60).toLong().let { if (it != lastBeat) { lastBeat = it; if (finale) Sfx.play(Sfx.Kind.BEAT) } } // from everywhere: the player is inside it
     }
 
@@ -268,7 +304,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
     private fun flow(seconds: Double) {
         streams.forEachIndexed { i, st ->
             val a = if (st.from == null) CHEST else world[st.from]; val b = if (st.to == null) CHEST else world[st.to]
-            val on = a != null && b != null && builtRoom != null && inHand < 0 && ui.app.screen !is Screen.Placing &&
+            val on = a != null && b != null && builtRoom != null && inHand < 0 && dragged == null && arrival.isEmpty() && ui.app.screen !is Screen.Placing &&
                 (if (st.from == null || st.to == null) finale else st.from in awake && st.to in awake)
             show(i, on)
             if (on) for (k in 0 until DOTS) {
@@ -300,14 +336,72 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             if (to == null) return@forEachIndexed
             val p = arcBetween(from, to, k / (ruler.size - 1f)) // round the player, never through them
             val near = 0.85f // just in front of the objects, so none of them hides it
-            val size = if (k == 0) 2.2f else 0.7f // the big dot is where the player put it
+            val size = 0.7f
             dot.tf().apply { setPosition(Vector3(p.x * near, EYE + (p.y - EYE) * near, p.z * near)); setScaleVector(Vector3(size, size, size)) }
         }
+        // Nearly on the spot the copy would only sit inside the object.
+        val model = s?.current?.takeIf { to != null && s.landings.last().cm > 12 }?.let { models[Props.file(s.room, it)] }
+        if (model !== ghostOf) {
+            ghost.getChildren().toList().forEach { ghost.removeChild(it); it.destroy(true) }
+            ghostOf = model
+            model?.clone(Entity.CloneOptions())?.let { it.tf().set(Vec3(0f, 0f, 0f), 0f, OBJECT_SIZE); ghost.addChild(it) }
+            ghost.components.set(OpacityControllerComponent(0.4f))
+        }
+        ghost.enabled = model != null
+        if (model != null) ghost.tf().set(from, facing(from), if (ui.seated) growth(from) else GROWN)
+        // In the middle of a short line, close to the player's spot on a long one, so it is always in view.
+        if (to != null) arcBetween(from, to, minOf(0.5f, 40f / s.landings.last().cm)).let { m -> gap.tf().set(Vec3(m.x * 0.8f, EYE + (m.y - EYE) * 0.8f + 0.1f, m.z * 0.8f), facing(m), 0.8f) }
+    }
+
+    /** What shows that an object is held, and where it will land. */
+    private fun pull() {
+        val at = dragged?.let(world::get)
+        foot.enabled = at != null; hoop.enabled = at != null
+        if (at == null) { plumb.forEach { it.enabled = false }; return }
+        val from = spin(Vec3(0.22f, 1.12f, -0.5f), ui.heading)
+        beam.forEachIndexed { k, dot -> val u = (k + 1f) / BEAM * 0.94f; dot.enabled = true; dot.tf().set(Vec3(from.x + (at.x - from.x) * u, from.y + (at.y - from.y) * u, from.z + (at.z - from.z) * u), 0f, 0.4f) }
+        val to = ui.under(at).let { Vec3(it.x, it.y + 0.012f, it.z) }
+        val wide = if (ui.seated) 0.55f * growth(to) else 1f
+        foot.tf().set(to, 0f, wide); hoop.tf().set(to, 0f, wide)
+        plumb.forEachIndexed { k, dot -> val u = (k + 1f) / (plumb.size + 1); dot.enabled = at.y - to.y > 0.2f; dot.tf().set(Vec3(to.x, at.y + (to.y - at.y) * u, to.z), 0f, 0.35f) }
+    }
+
+    /** One lit top after another, then one object after another flies to its place. */
+    private fun arrive() {
+        lamps.getChildren().toList().forEach { lamps.removeChild(it); it.destroy(true) }
+        arrival = ui.tops; arrivalAt = lastTick; landedCount = 0
+        lamps.enabled = arrival.isNotEmpty()
+        for (s in arrival) {
+            val top = Entity(); lamps.addChild(top); top.enabled = false
+            val corners = s.triangles.flatMap { t -> (t + t.reversed()).map { Vector3(it.x, it.y + 0.006f, it.z) } } // seen from both sides
+            top.addChild(ModelEntity(MeshResource.createWithMeshModel(MeshModel(corners, corners.indices.toList()), name = "top"), pane))
+            for ((a, b) in s.outline()) {
+                val long = kotlin.math.hypot(b.x - a.x, b.z - a.z)
+                top.addChild(ModelEntity(MeshResource.createBox(Vector3(long, 0.012f, 0.012f), 0f), light).also { it.tf().set(Vec3((a.x + b.x) / 2, s.y + 0.01f, (a.z + b.z) / 2), Math.toDegrees(kotlin.math.atan2(-(b.z - a.z), b.x - a.x).toDouble()).toFloat()) })
+            }
+        }
+    }
+    private fun land(seconds: Double) {
+        if (arrival.isEmpty()) return
+        val room = builtRoom ?: return
+        val t = seconds - arrivalAt
+        lamps.getChildren().forEachIndexed { i, top -> top.enabled = t > 0.18 * i }
+        val start = 0.9 + 0.18 * arrival.size
+        room.concepts.forEachIndexed { i, c ->
+            val to = world[c.id]; val from = origins[c.id]; val m = markers.getOrNull(i)
+            if (to == null || from == null || m == null || i < landedCount) return@forEachIndexed
+            val p = flight(from, to, ((t - start - 0.32 * i) / 0.55).toFloat())
+            val scale = SEATED_CARD * growth(to) * (GROWN / growth(to) + (1 - GROWN / growth(to)) * p.second)
+            holders[i].tf().set(Vec3(p.first.x, p.first.y - ups[i] * scale, p.first.z), facing(p.first), scale)
+            if (p.second >= 1f && i == landedCount) { landedCount++; Sfx.play(Sfx.Kind.DROP, m) }
+        }
+        if (landedCount >= room.concepts.size && t > start + 0.32 * room.concepts.size + 1.1) { ui.tops = emptyList(); arrive(); sync() }
     }
 
     /** The answer as an action: light runs from the player to the object they pointed at, and stone chips fly off if it was right. */
     private fun point(seconds: Double) {
         val t = (seconds - pointedAt).toFloat()
+        if (dragged != null) return // pull() draws the beam
         if (!arrived && t >= 0.25f) { arrived = true; sync() }
         val (id, right) = pointed ?: ("" to false)
         val to = world[id]
@@ -345,7 +439,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
         }; markers[i] = null; bodies[i] = null; skins[i] = null }
         if (room !== builtRoom && room != null) recenter = true
         builtRoom = room
-        world.clear(); asked = null
+        world.clear(); asked = null; dragged = null
         placements = room?.let(::layoutRoom).orEmpty()
         room?.concepts?.take(MAX_SLOTS)?.forEachIndexed { i, c ->
             val file = Props.file(room, c)
@@ -399,6 +493,7 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             })
         }
         val seated = ui.seated
+        if (ui.tops !== arrival) { origins = world.toMap(); arrive() }
         holders.forEachIndexed { i, h ->
             val c = room?.concepts?.getOrNull(i)
             val p = placements.firstOrNull { it.conceptId == c?.id }
@@ -411,20 +506,22 @@ class Scene(private val ui: LociUi, private val models: Models, private val voic
             val lift = if (seated && (open || c.id == answer)) 0.2f * growth(spot) else 0f // a taller card must not cover its object
             val pos = Vec3(spot.x * near, spot.y + lift, spot.z * near)
             h.tf().set(pos, facing(spot), scale)
-            val grow = (if (seated) 1f else GROWN) * (if (c.id == answer) 1.3f else 1f) * if (c.id == hover || c.id == ui.facing && test != null) 1.12f else 1f
+            val grow = (if (seated) 1f else GROWN) * (if (c.id == answer) 1.3f else 1f) * if (c.id == hover || c.id == dragged || c.id == ui.facing && test != null) 1.12f else 1f
             // On furniture the object keeps its place on every screen: its lowest point touches the surface.
             val model = models[Props.file(room, c)]
             val up = if (seated) (-SEAT - lift / growth(spot) - (if (model != null) lowest(model) else -0.05f) * grow) / SEATED_CARD else (OBJECT_UP + if (open) 0.14f else 0f) / scale
+            ups[i] = up
             markers[i]?.tf()?.set(Vec3(0f, up, 0f), 0f, if (seated) grow / SEATED_CARD else grow / scale)
             // the shelf is just under the lowest point of the object, whatever its size
             val bottom = up - (if (model != null) -lowest(model) else 0.05f) * grow / (if (seated) SEATED_CARD else scale)
             val wide = (if (seated) 0.55f / SEATED_CARD else 1f / scale)
             stands[i].tf().set(Vec3(0f, bottom - 0.008f * wide, 0f), 0f, wide)
-            val lit = c.id == ui.facing && s !is Screen.Placing
+            val lit = (c.id == ui.facing || c.id == dragged) && s !is Screen.Placing
             if (rimLit[i] != lit) { rimLit[i] = lit; rims[i].components.set(ModelComponent(rim, if (lit) light else brass)) }
             skins[i]?.set(if (!arrived && c.id == pointed?.first) Look.STONE else if (c.id == answer && !test!!.right) Look.AMBER else if (c.id in awake) Look.OWN else Look.STONE)
             if (h.enabled) world[c.id] = localToRoom(pos, facing(spot), Vec3(0f, up * scale, 0f)) else world.remove(c.id)
         }
+        land(lastTick) // or the objects still in the air would show in their new places for a frame
         speak(test)
         placeMain()
     }

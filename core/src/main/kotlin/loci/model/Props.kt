@@ -57,6 +57,15 @@ object Props {
         "llama" to "spanish_greetings_me_llamo",
         "goose" to "spanish_greetings_mucho_gusto",
         "closing door" to "spanish_greetings_adios",
+        // Made for rooms the AI builds: pressure, a chain, layers, time, a secret, attraction, melting, bursting.
+        "shaken soda bottle" to "spare_soda",
+        "falling dominoes" to "spare_dominoes",
+        "layer cake" to "spare_layer_cake",
+        "hourglass" to "spare_hourglass",
+        "padlock and key" to "spare_padlock",
+        "horseshoe magnet" to "spare_magnet",
+        "melting ice cream" to "spare_ice_cream",
+        "bucket of popping popcorn" to "spare_popcorn",
     )
 
     private fun letters(s: String) = s.lowercase().filter { it in 'a'..'z' }

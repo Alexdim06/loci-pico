@@ -23,7 +23,7 @@ Built in Kotlin for the PICO Native Spatial SDK. Runs in the official PICO emula
 
 ## Try it (no account, no key, no internet)
 
-Six ready-made rooms ship inside the APK, with 54 objects in total: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work. A room you generate for your own topic is furnished with the same objects.
+Six ready-made rooms ship inside the APK, with 54 objects in total: the human heart, photosynthesis, the history of computing, the first ten elements, basic Spanish greetings and how vaccines work. A room you generate for your own topic is furnished with the same objects and eight more made for ideas many subjects share: pressure, a chain, layers, time, a secret, attraction, melting and bursting.
 
 <p align="center"><img src="docs/objects.jpg" alt="All 54 memory objects and the heart" width="720"></p>
 
@@ -41,7 +41,7 @@ Optional: **Use my furniture** asks for the room permission. The objects then le
 
 ## Any topic, furnished by a model
 
-Paste your own free Groq or Gemini key, type a topic, and the model furnishes your room. It does not invent shapes. It gets the list of our 54 objects, gives each idea the object that can act it out, and writes the image and the question around it. For "How volcanoes erupt" the smoking cauldron became the magma chamber, the brass machine the conduit, and the rocket the eruption.
+Paste your own free Groq or Gemini key, type a topic, and the model furnishes your room. It does not invent shapes. It gets the list of our 62 objects, gives each idea the object that can act it out, and writes the image and the question around it. For "How volcanoes erupt" the smoking cauldron became the magma chamber, the brass machine the conduit, and the rocket the eruption.
 
 <p align="center"><img src="docs/img/ai-room.png" alt="A room about volcanoes built by a model from one typed topic, in the PICO emulator" width="720"></p>
 
@@ -97,7 +97,7 @@ These studies support the method, not Strange Room itself. Strange Room has been
 ## Quality
 
 - 99 passing unit tests: 88 for the core, 11 for the app (geometry, saved state, a model for every idea).
-- All 63 models (54 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
+- All 71 models (62 objects, 9 heart parts) are our own, so there are no third-party model licences. [`tools/make_models.py`](tools/make_models.py) builds them in Blender in under a minute, 14 MB in total. They load room by room after the app opens.
 - The voice is synthetic: [`tools/make_voices.py`](tools/make_voices.py) recorded the 54 names and questions once, offline, with the open model Qwen3-TTS. **Voice off** silences it. Rooms made by a model have no spoken names.
 - No object carries the answer to its question as text, with one deliberate exception: the llama with the "ME" tag is the memory hook for *me llamo*. The heart is simplified for learning and is not a medical model.
 - Independent QA rounds are recorded in the project notes; secret scans (gitleaks) are clean and no key is stored in the repository or the APK.

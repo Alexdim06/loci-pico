@@ -45,6 +45,12 @@ class FurnitureTest {
 
     @Test fun `an empty scan gives no places`() = assertEquals(emptyList(), furnish(emptyList(), 9))
 
+    @Test fun `the outline goes round the top and not across it`() {
+        val sides = top("TABLE", 0f, 0.7f, -1f, 1f, 0.5f).outline()
+        assertEquals(4, sides.size)
+        assertEquals(3f, sides.map { (a, b) -> kotlin.math.hypot(b.x - a.x, b.z - a.z) }.sum(), 0.001f)
+    }
+
     @Test fun `a dropped object falls to the surface under it`() {
         val all = listOf(floor, table)
         assertEquals(0.74f, landsOn(all, Vec3(0.2f, 1.3f, -1.5f))!!.y)

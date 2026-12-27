@@ -73,6 +73,8 @@ class LociUi(private val context: Context) {
     val marks: Set<String> get() = walks.values.mapNotNullTo(HashSet()) { it.seat?.anchor }
     /** The flat tops of the last scan. Kept in memory only. */
     private var surfaces: List<Surface> = emptyList()
+    /** The furniture just found, while it is lit and the objects land on it one by one. Scene empties it when the last one stands. */
+    var tops by mutableStateOf<List<Surface>>(emptyList())
     /** Per-concept drag offsets in metres (reset per room). */
     var offsets by mutableStateOf<Map<String, Vec3>>(emptyMap())
         private set
@@ -96,11 +98,12 @@ class LociUi(private val context: Context) {
         val places = furnish(found, order.size).sortedBy { kotlin.math.atan2(it.x, -it.z) }
         if (places.size < order.size) { room = RoomState.NONE; return }
         surfaces = found; seat = mark ?: Seat("")
+        tops = found.filter { it.kind != "FLOOR" }
         room = RoomState.ON
         val base = base(r)
         offsets = order.zip(places).associate { (c, p) -> c.id to (seatOver(p) - base.getValue(c.id)) }
         movedIds = offsets.keys
-        Sfx.play(Sfx.Kind.SPAWN); persist()
+        persist()
     }
 
     /** The room was recognised: everything goes back to its real place, even if the headset started somewhere else. */
@@ -118,6 +121,8 @@ class LociUi(private val context: Context) {
 
     /** After a drag on furniture: the card goes above the place where its object lands. */
     fun landed(card: Vec3): Vec3? = landsOn(surfaces, Vec3(card.x, card.y - SEAT * growth(card), card.z))?.let(::seatOver)
+    /** The point under [p] an object would land on: the furniture, or the floor. */
+    fun under(p: Vec3): Vec3 = landsOn(surfaces, p) ?: Vec3(p.x, 0f, p.z)
 
     /** Set by Scene: after a drag settles, pushes the panel off any panel it covers. */
     var settler: ((String) -> Unit)? = null
@@ -161,7 +166,7 @@ class LociUi(private val context: Context) {
         app = loci.flow.reduce(app, e)
         val after = app.screen
         if (after !is Screen.Pick) localNotice = null
-        if (after !is Screen.Exploring) openId = null
+        if (after !is Screen.Exploring) { openId = null; tops = emptyList() }
         if (after is Screen.Placing && !after.shown) { held = HELD; dropped = null }
         if (e is AppEvent.Placed) Sfx.play(if (e.landing.right) Sfx.Kind.CORRECT else Sfx.Kind.WRONG)
         when {

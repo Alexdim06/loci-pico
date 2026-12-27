@@ -29,6 +29,7 @@ import loci.flow.Screen
 import loci.layout.Vec3
 
 private const val MAIN_ID = "main"
+private const val GAP_ID = "gap"
 
 @Composable
 fun HomeStage() {
@@ -38,7 +39,7 @@ fun HomeStage() {
     val ui = LociUi.get(context)
     val models = remember { Models(context) }
     val scene = remember { Scene(ui, models, Voice(context)) }
-    LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id }) { models.load(group); scene.modelsReady(group) } }
+    LaunchedEffect(Unit) { for (group in listOf("heart") + DemoRooms.all.map { it.id } + "spare") { models.load(group); scene.modelsReady(group) } }
     val hands = remember { Hands() }
     // Asked for only when the player taps "Use my hands"; an earlier yes counts.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ui.hands = if (it) HandsState.ON else HandsState.REFUSED }
@@ -63,6 +64,7 @@ fun HomeStage() {
         val now = System.currentTimeMillis()
         if (now - lastDrag > 700) Sfx.play(Sfx.Kind.GRAB)
         lastDrag = now
+        scene.drag(id)
         if (ui.app.screen is Screen.Placing) ui.hold(dx, dy, dz) else ui.move(id, dx, dy, dz)
     }
     LaunchedEffect(Unit) {
@@ -97,12 +99,14 @@ fun HomeStage() {
         },
         attachments = {
             AttachmentPanel(MAIN_ID) { MainPanel(ui) }
+            AttachmentPanel(GAP_ID) { GapLabel(ui) }
             for (i in 0 until MAX_SLOTS) AttachmentPanel("c$i") { ConceptSlot(ui, models, i) }
         },
         update = { _, _ -> scene.sync() },
     ) { content, attachments ->
         scene.assemble()
         attachments.entity(MAIN_ID)?.let { scene.main.addChild(it) }
+        attachments.entity(GAP_ID)?.let { scene.gap.addChild(it) }
         for (i in 0 until MAX_SLOTS) attachments.entity("c$i")?.let { scene.holders[i].addChild(it) }
         content.addEntity(scene.root)
     }
@@ -122,6 +126,7 @@ private fun ConceptSlot(ui: LociUi, models: Models, i: Int) {
     val told = (test?.picked != null && test.current.id == c.id) || (s is Screen.Placing && s.shown && s.current?.id == c.id)
     // In the test only the stone stays. Its name would give the answer away, unless there is no object to recognise.
     val bare = loci.model.Props.file(room, c) !in models
-    if (s !is Screen.Exploring && !told && !(test != null && bare)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
+    // Only the card of the object the player looks at is there: a room full of small cards is a wall of text.
+    if (if (s is Screen.Exploring) !near || ui.tops.isNotEmpty() else !told && !(test != null && bare)) { androidx.compose.foundation.layout.Box(Modifier.size(4.dp)); return }
     ConceptPanel(c, told = told, name = told || s is Screen.Exploring, image = near || told || bare, open = ui.openId == c.id) { if (s is Screen.Exploring) ui.open(c.id) }
 }

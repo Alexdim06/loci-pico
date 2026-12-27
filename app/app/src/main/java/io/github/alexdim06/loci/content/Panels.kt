@@ -127,6 +127,14 @@ private fun TurnHint(ui: LociUi) {
     if (ui.turning != 0) Label(if (ui.turning < 0) Strings.TURN_LEFT else Strings.TURN_RIGHT, 46, Pal.Ok, FontWeight.SemiBold)
 }
 
+/** How far off the player put it, written on the line that measures it. */
+@Composable
+fun GapLabel(ui: LociUi) {
+    val l = (ui.app.screen as? Screen.Placing)?.takeIf { it.shown }?.landings?.last() ?: run { Box(Modifier.width(rememberMm() * 4).height(rememberMm() * 4)); return }
+    val mm = rememberMm()
+    Box(Modifier.background(Pal.Glass, RoundedCornerShape(mm * 24)).padding(horizontal = mm * 26, vertical = mm * 10)) { Label("${l.cm} cm", 64, Pal.Amber, FontWeight.SemiBold) }
+}
+
 @Composable
 fun MainPanel(ui: LociUi) {
     val st = ui.app
@@ -166,11 +174,11 @@ fun MainPanel(ui: LociUi) {
             }
             when (ui.room) {
                 RoomState.SCANNING -> Strings.ROOM_SCANNING
-                RoomState.ON -> Strings.ROOM_ON
+                RoomState.ON -> if (ui.tops.isEmpty()) Strings.ROOM_ON else Strings.roomFound(ui.tops.map { it.kind })
                 RoomState.REFUSED -> Strings.ROOM_REFUSED
                 RoomState.NONE -> Strings.ROOM_NONE
                 else -> null
-            }?.let { Label(it, 32, Pal.Dim) }
+            }?.let { if (ui.tops.isEmpty()) Label(it, 32, Pal.Dim) else Label(it, 40, Pal.Amber) }
             HandsHint(ui)
         }
         is Screen.WalkTest -> Glass(1200, rim = Pal.group(s.current.group)) {

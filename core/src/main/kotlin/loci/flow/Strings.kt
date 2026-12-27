@@ -68,6 +68,9 @@ object Strings {
     // The real room
     const val USE_ROOM = "Use my furniture"
     const val ROOM_SCANNING = "Looking for your table, your shelves, your sofa…"
+    /** [kinds] are the headset's own words for what it found. */
+    fun roomFound(kinds: List<String>) = "Found: " + kinds.map { if (it == "UNKNOWN") "shelf" else it.lowercase().replace('_', ' ') }.groupingBy { it }.eachCount()
+        .map { (k, n) -> if (n > 1) "$k \u00d7$n" else k }.joinToString(", ")
     const val ROOM_ON = "Your room is the palace now. Move an object and it lands on whatever is under it."
     const val ROOM_REFUSED = "No problem, the objects stay in the air."
     const val ROOM_NONE = "I found no furniture here, so the objects stay in the air."

@@ -72,6 +72,11 @@ const val SEAT = 0.34f
 fun seatOver(p: Vec3) = Vec3(p.x, p.y + SEAT * loci.layout.growth(p), p.z)
 operator fun Vec3.minus(o: Vec3) = Vec3(x - o.x, y - o.y, z - o.z)
 operator fun Vec3.plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
+/** Where an object flying from [a] to [b] is at [t] (0..1, may run over), and how much of the way it has made. */
+fun flight(a: Vec3, b: Vec3, t: Float): Pair<Vec3, Float> {
+    val u = t.coerceIn(0f, 1f); val e = u * u * (3 - 2 * u)
+    return Vec3(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + 0.35f * sin(Math.PI * e).toFloat(), a.z + (b.z - a.z) * e) to e
+}
 /** The yaw that turns a card at [p] toward the seat. */
 fun facing(p: Vec3) = Math.toDegrees(kotlin.math.atan2(-p.x, -p.z).toDouble()).toFloat()
 /** [p] turned [deg] to the right round the seat; works for a movement too. */

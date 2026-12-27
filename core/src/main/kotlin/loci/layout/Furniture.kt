@@ -15,6 +15,13 @@ data class Surface(val kind: String, val triangles: List<List<Vec3>>) {
         s.all { it >= -1e-6f } || s.all { it <= 1e-6f }
     }
 
+    /** The edge of the top, side by side: every triangle side no other triangle shares. */
+    fun outline(): List<Pair<Vec3, Vec3>> {
+        val sides = triangles.flatMap { (a, b, c) -> listOf(a to b, b to c, c to a) }
+        val shared = sides.groupingBy { setOf(it.first, it.second) }.eachCount()
+        return sides.filter { shared.getValue(setOf(it.first, it.second)) == 1 }
+    }
+
     /** Points where an object stands fully on top, not over the edge. */
     fun spots(): List<Vec3> {
         val all = triangles.flatten()

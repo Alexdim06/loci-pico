@@ -11,7 +11,7 @@ enum class Motion { SWAY, HOP, PUMP, RIDE, TURN }
 
 private val MOTIONS = mapOf(
     Motion.HOP to listOf("human_heart_sa_node", "photosynthesis_photolysis", "how_vaccines_work_vaccine", "how_vaccines_work_t_cells", "how_vaccines_work_herd", "how_vaccines_work_booster", "history_of_computing_smartphone", "spanish_greetings_buenos_dias", "spanish_greetings_me_llamo", "spanish_greetings_mucho_gusto", "first_ten_elements_nitrogen"),
-    Motion.PUMP to listOf("human_heart_left_ventricle", "human_heart_right_ventricle", "human_heart_lungs", "how_vaccines_work_innate", "how_vaccines_work_pathogen", "photosynthesis_equation", "photosynthesis_stomata", "first_ten_elements_hydrogen", "first_ten_elements_boron"),
+    Motion.PUMP to listOf("human_heart_left_ventricle", "human_heart_right_ventricle", "human_heart_lungs", "how_vaccines_work_innate", "how_vaccines_work_pathogen", "photosynthesis_equation", "photosynthesis_stomata", "first_ten_elements_hydrogen", "first_ten_elements_boron", "spare_soda", "spare_popcorn", "spare_ice_cream"),
     Motion.RIDE to listOf("human_heart_tricuspid", "how_vaccines_work_b_cells", "first_ten_elements_fluorine", "first_ten_elements_carbon"),
     Motion.TURN to listOf("photosynthesis_calvin", "history_of_computing_analytical_engine", "history_of_computing_microprocessor", "first_ten_elements_beryllium"),
 ).flatMap { (m, files) -> files.map { it to m } }.toMap()
